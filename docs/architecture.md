@@ -73,7 +73,8 @@ After these runs a review led to the rules in "How many runners". With the new s
 | on demand | [51897121423](https://github.com/noamross/crew.gha/actions/runs/51897121423) | 50 | 0 | 94 | three more runners, their first tasks after 31 to 36 s |
 | cancelled | [51897121442](https://github.com/noamross/crew.gha/actions/runs/51897121442) | 25 | 0 | 81 | store saved |
 | continued | [51897365302](https://github.com/noamross/crew.gha/actions/runs/51897365302) | 28 | 22 | 74 | |
-| extra runners cancelled | [51897121462](https://github.com/noamross/crew.gha/actions/runs/51897121462) | 50 | 0 | 182 | no new runners: GitHub still counted those that were just ending. `find_room()` repairs that. To be repeated |
+| extra runners cancelled | [51897121462](https://github.com/noamross/crew.gha/actions/runs/51897121462) | 50 | 0 | 182 | no new runners: GitHub still counted those that were just ending. `find_room()` repairs that |
+| the same, commit `4c2bf0a` | [51899512596](https://github.com/noamross/crew.gha/actions/runs/51899512596) | 50 | 0 | 133 | three new ones, their first tasks 38 s after the loss |
 
 The address of the tunnel was in none of the logs. In [one run](https://github.com/noamross/crew.gha/actions/runs/51888829615) the name of the first tunnel did not work within 30 s, and the second attempt failed because of a fault that is repaired since.
 

@@ -22,8 +22,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with: {ref: '${{ inputs.sha }}'}
-      - uses: noamross/r-cloud-pipelines/actions/setup-r@9ad3ea3870f6b046087a4252456fd95b070f4fa9
-        with: {packages: noamross/tarchive@first-version}
+      - uses: noamross/r-cloud-pipelines/actions/setup-r@main
+        with: {packages: noamross/tarchive}
       - uses: actions/github-script@v9 # for the case with store=true
         with:
           script: |
