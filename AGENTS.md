@@ -29,25 +29,25 @@ Rscript -e 'devtools::document()'
 R CMD INSTALL . && Rscript -e 'testthat::test_local(".", load_package = "installed")'   # tests start new processes, which need the installed package
 shellcheck inst/*.sh .github/live/*.sh && actionlint
 air format .
-gh workflow run live.yml --ref <branch> -f label=<name>   # see "Live tests"
+bash .github/live/run.sh -f label=<name>   # one test on GitHub's runners, see "Live tests"
 ```
 
 ## Live tests
 
 `live.yml` runs 48 tasks and says in its summary which runner did what. Runs with the same label continue each other. GitHub starts a workflow only if its file is on `main`; `--ref` says whose version runs.
 
-| Case | Start it with |
+| Case | `bash .github/live/run.sh` with |
 |---|---|
 | on demand | `-f label=a` |
 | nothing to update, so no extra runner | the same again |
 | one runner | `-f label=b -f workers=4` |
 | extra runners vanish | `-f label=c -f lose=true` |
-| cancelled, then continued | `-f label=d`, `gh run cancel <run>`, then the same again |
+| cancelled, then continued | `-f label=d` after `CANCEL_AFTER=100`, then the same again without it |
 | time limit, then continued | `-f label=e -f minutes=1`, then the same again |
 | 10 MB per result | `-f label=f -f megabytes=10` |
 | smaller runners than supposed | `-f label=g -f runner=ubuntu-slim` |
 
-After a change to a script in `inst/`: on demand, vanish, cancelled. Then look for `trycloudflare` in the logs of both runs: it must not be there.
+After a change to a script in `inst/`: on demand, vanish, cancelled. The last line of the script's report must say that no log has the address of a tunnel. Several cases can run at the same time, as long as they need no more than 20 runners together.
 
 ## Conventions
 

@@ -1,8 +1,8 @@
 # An imitation of a job on GitHub. Programs of the same names stand in for gh, cloudflared and
 # curl. An extra runner is a process on this computer that runs inst/worker.sh.
-# `fail` names a program that does not work: "gh", "gh later" (only the first request works),
-# "cloudflared", or "cloudflared later" (each tunnel lasts three seconds). `processors` is what an
-# extra runner has.
+# `fail` names what does not work: "gh", "gh later" (only the first request works), "cloudflared",
+# "cloudflared later" (each tunnel lasts three seconds), or "first name" (nobody knows the name of
+# the first tunnel). `processors` is what an extra runner has.
 local_github <- function(fail = "", processors = 2, env = parent.frame()) {
   skip_on_os("windows")
   skip_if(Sys.which("jq") == "", "jq is not installed")
@@ -29,12 +29,32 @@ local_github <- function(fail = "", processors = 2, env = parent.frame()) {
     cloudflared = c(
       'if [ "$1" = tunnel ]; then',
       '  echo tunnel >>"$LOG/tunnels"',
-      '  [ "$FAIL" = cloudflared ] || echo "https://some-random-name.trycloudflare.com" >&2',
+      '  if [ "$FAIL" = cloudflared ]; then',
+      '    echo "failed: Post \\"https://api.trycloudflare.com/tunnel\\": deadline exceeded" >&2',
+      '    exit 1',
+      '  fi',
+      '  if [ "$FAIL" = "first name" ]; then',
+      '    if [ "$(wc -l <"$LOG/tunnels")" -eq 1 ]; then',
+      '      echo "https://a-name-that-nobody-knows.trycloudflare.com" >&2',
+      '      trap "sleep 0.2; echo goodbye >&2; exit" TERM', # the real one writes on, too
+      '      while true; do sleep 0.1; done',
+      '    fi',
+      '    sleep 0.5',
+      '  fi',
+      '  echo "https://some-random-name.trycloudflare.com" >&2',
       '  [ "$FAIL" != "cloudflared later" ] || exec sleep 3',
+      'else',
+      '  [[ $* == *"--hostname some-random-name.trycloudflare.com"* ]] || exit 1',
       'fi',
       'exec sleep 60'
     ),
-    curl = 'echo "{\\"Answer\\": [1]}"'
+    # Knows the name of the tunnel, and that of Cloudflare's own interface
+    curl = c(
+      'case $* in',
+      '  *name=some-random-name.trycloudflare.com* | *name=api.trycloudflare.com*)',
+      '    echo "{\\"Answer\\": [1]}" ;;',
+      'esac'
+    )
   )
   for (name in names(imitations)) {
     file <- file.path(programs, name)

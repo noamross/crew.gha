@@ -15,31 +15,36 @@ gh=$(command -v gh)
 # shellcheck source=inst/cloudflared.sh
 source "$(dirname "$0")/cloudflared.sh"
 
-# Repeats a command until it works or the time is over
+# Repeats a command until it works, the time is over, or the tunnel has ended
 within() {
   local end=$((SECONDS + $1))
   until "${@:2}"; do
-    [ $SECONDS -lt $end ] || return 1
+    if [ $SECONDS -ge $end ] || ! kill -0 "$tunnel" 2>/dev/null; then return 1; fi
     sleep 0.2
   done
 }
 
-find_address() { address=$(grep -oE '[a-z0-9-]+\.trycloudflare\.com' "$folder/log" | head -1); }
-# Who asks for a new name too early is told for a minute that it does not exist.
+# Names of tunnels have hyphens. In messages about faults, the log also names api.trycloudflare.com.
+find_address() {
+  address=$(grep -aoE '[a-z0-9]+(-[a-z0-9]+)+\.trycloudflare\.com' "$log" | head -1)
+  [ -n "$address" ]
+}
+# Not with the resolver of the runner: it remembers for a minute that a name does not exist yet.
 name_works() {
   curl -fsS -m 5 -H 'accept: application/dns-json' \
     "https://cloudflare-dns.com/dns-query?name=$address&type=A" 2>/dev/null | jq -e .Answer >/dev/null
 }
 
-# Some names never work. Then another tunnel gets another name.
+# Some names do not work for a long time. Then another tunnel gets another name.
 open_tunnel() {
   install_cloudflared "$folder" || return 1
   for _ in 1 2 3; do
-    cloudflared tunnel --no-autoupdate --url "tcp://127.0.0.1:$PORT" >"$folder/log" 2>&1 &
+    log=$(mktemp "$folder/log-XXXXXX") # of its own, because a tunnel still writes while it ends
+    cloudflared tunnel --no-autoupdate --url "tcp://127.0.0.1:$PORT" >"$log" 2>&1 &
     tunnel=$!
     # Whoever knows the address can try to connect, so it must not appear in the log.
     if within "$wait" find_address && echo "::add-mask::$address" && within "$wait" name_works; then return 0; fi
-    kill $tunnel
+    kill "$tunnel" 2>/dev/null || sleep $((wait / 6)) # Cloudflare refused it, perhaps not for long
   done
   return 1
 }
@@ -66,6 +71,7 @@ while read -r count; do
   if answer=$(ask "$count" 2>&1); then
     url=$(grep -oE 'https://[^ ]+/runs/[0-9]+' <<<"$answer" | head -1)
     echo "crew.gha: asked GitHub for $count more $RUNNER${url:+: $url}"
+    echo "- [$count more $RUNNER]($url)" >>"${GITHUB_STEP_SUMMARY:-/dev/null}" # on the page of the run
     runs+=("${url##*/}")
   else
     echo "::warning::crew.gha: GitHub did not start $WORKFLOW. The pipeline goes on with the runners that it has. ${answer//$'\n'/ }"
@@ -77,7 +83,7 @@ done
 # The pipeline is done. Runners that work have lost their connection and stop by themselves. Those
 # that are still being set up are not needed any more.
 exec >/dev/null 2>&1
-[ -z "$tunnel" ] || kill $tunnel
+[ -z "$tunnel" ] || kill "$tunnel" || true
 rm -rf "$folder"
 sleep "${CREW_GHA_WAIT:-5}"
 for run in "${runs[@]+"${runs[@]}"}"; do [ -z "$run" ] || "$gh" run cancel "$run" --repo "$GITHUB_REPOSITORY" || true; done
