@@ -1,0 +1,24 @@
+# Extra runners for live.yml. The same as inst/workflows/crew-worker.yml, but with the code of this branch.
+name: Extra runner
+run-name: Extra runners for run ${{ inputs.parent }}
+on:
+  workflow_dispatch:
+    inputs:
+      request: {description: What the pipeline asks for, type: string, required: true}
+      parent: {description: The run of the pipeline, type: string, required: true}
+
+permissions:
+  contents: read
+
+jobs:
+  work:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: ${{ fromJSON(inputs.request).machines }}
+    runs-on: ${{ fromJSON(inputs.request).runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: noamross/r-cloud-pipelines/actions/setup-r@9ad3ea3870f6b046087a4252456fd95b070f4fa9
+      - uses: ./worker

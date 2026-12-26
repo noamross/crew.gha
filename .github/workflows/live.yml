@@ -1,0 +1,50 @@
+# Tries the package on GitHub's runners. By hand, see "Live tests" in AGENTS.md.
+name: Live
+run-name: Live ${{ inputs.label }}
+on:
+  workflow_dispatch:
+    inputs:
+      label: {description: Runs with the same label continue each other, type: string, required: true}
+      workers: {description: Largest number of workers, type: string, default: '16'}
+      runner: {description: Label of the extra runners, type: string, default: ubuntu-latest}
+      seconds: {description: Length of each of the 48 tasks, type: string, default: '8'}
+      megabytes: {description: Size of each result, type: string, default: '0.01'}
+      minutes: {description: Time limit of the pipeline, type: string, default: '10'}
+      lose: {description: Cancel the first extra runners while they work, type: boolean, default: false}
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency: live-${{ inputs.label }}
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: .github/live
+    env:
+      WORKERS: ${{ inputs.workers }}
+      LABEL: ${{ inputs.runner }}
+      SECONDS_PER_TASK: ${{ inputs.seconds }}
+      MEGABYTES: ${{ inputs.megabytes }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: noamross/r-cloud-pipelines/actions/setup-r@9ad3ea3870f6b046087a4252456fd95b070f4fa9
+      - run: R CMD INSTALL ../..
+      - uses: noamross/r-cloud-pipelines/actions/targets-store/restore@9ad3ea3870f6b046087a4252456fd95b070f4fa9
+        with: {path: .github/live/_targets, name: 'live-${{ inputs.label }}'}
+      - if: inputs.lose
+        run: nohup bash lose.sh >lose.log 2>&1 &
+      - run: Rscript -e 'targets::tar_make()'
+        timeout-minutes: ${{ fromJSON(inputs.minutes) }}
+        env:
+          OMP_NUM_THREADS: 1
+      - uses: noamross/r-cloud-pipelines/actions/targets-store/save@9ad3ea3870f6b046087a4252456fd95b070f4fa9
+        if: always()
+        with: {path: .github/live/_targets, name: 'live-${{ inputs.label }}'}
+      - if: always()
+        run: Rscript report.R | tee -a "$GITHUB_STEP_SUMMARY"
