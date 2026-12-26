@@ -81,7 +81,7 @@ All traffic is encrypted from one R process to the other, also inside the tunnel
 
 - The runners need Linux. On others, install `cloudflared` first. The runner of the pipeline needs `gh`, `jq` and `curl`, which GitHub's own ones have.
 - GitHub limits how many jobs [run at once](https://docs.github.com/en/actions/reference/limits#job-concurrency-limits-for-github-hosted-runners) and how long a job may take: 6 hours.
-- Environment variables and secrets of the step that runs the pipeline are not on the extra runners, and neither are system tools that you install in further steps. Put what tasks need into `crew-worker.yml` too, for example `env:` under the step `noamross/crew.gha/worker@main`.
+- Environment variables and secrets of the step that runs the pipeline are not on the extra runners, and neither are system tools that you install in further steps. Put what tasks need into `crew-worker.yml` too, for example `env:` under its last step.
 - Two workflows that build the same pipeline need the same `concurrency` group. Otherwise both can run at once, and the results of one are lost.
 - The step that runs the pipeline needs `permissions: actions: write` and `GH_TOKEN`. The workflow that `use_crew_gha()` writes has both.
 

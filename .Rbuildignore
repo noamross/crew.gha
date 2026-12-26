@@ -6,7 +6,6 @@
 ^README\.md$
 ^docs$
 ^notes$
-^worker$
 ^.*\.Rproj$
 ^\.Rproj\.user$
 ^LICENSE\.md$

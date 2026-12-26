@@ -7,7 +7,7 @@ Checked at the first version, 2026-12-25.
 1. {targets} gives its tasks to the controller. Several times per second {crew} compares waiting tasks with workers and asks the launcher for more.
 2. The launcher (`R/launcher.R`) starts workers on this runner while there is room, up to `local`. For the rest it counts whole runners and writes their number to the input of `helper.sh`.
 3. `inst/helper.sh` runs beside the pipeline. For the first request it opens the tunnel, waits until its name is known everywhere, and starts the workflow for extra runners. The request holds the address, the port, the R code that starts a worker, the number of workers, and the commit that is checked out here. GitHub answers with the number of the new run.
-4. Each extra runner checks out the same commit, installs R and the packages and runs `inst/worker.sh`. This counts the processors, opens its end of the tunnel, and starts the workers. They connect to `127.0.0.1` and are ordinary workers of {crew}.
+4. Each extra runner checks out the same commit, installs R and the packages, crew.gha among them, and runs the `worker.sh` of that installed package. This counts the processors, opens its end of the tunnel, and starts the workers. They connect to `127.0.0.1` and are ordinary workers of {crew}.
 5. A worker stops when it has had nothing to do for `seconds_idle`. When all workers of a runner have stopped, its job ends.
 
 ```

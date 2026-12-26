@@ -63,3 +63,38 @@ test_that("a runner that nobody answers ends with an error", {
   expect_equal(run$status, 1)
   expect_match(run$stdout, "::error::.*ended, or")
 })
+
+# The command of the last step, as it stands in the workflow that users get, in a file for bash
+last_step <- function(env = parent.frame()) {
+  project <- withr::local_tempdir(.local_envir = env)
+  files <- suppressMessages(use_crew_gha(path = project))
+  line <- tail(readLines(files[[2]]), 1)
+  expect_match(line, "^      - run: ")
+  withr::local_tempfile(
+    lines = c("set -e", sub("^ *- run: ", "", line)), # GitHub runs a step with -e
+    .local_envir = env
+  )
+}
+
+test_that("the last step of the written workflow does the work of an extra runner", {
+  github <- local_github()
+  withr::local_envvar(WORKER = last_step())
+  where <- run_tasks(crew_controller_gha(4, local = 2))
+  expect_true(any(where$machine != ""))
+  wait_until(\() any(startsWith(github$logs(), "status")))
+  expect_match(github$logs(), "^status 0$", all = FALSE)
+})
+
+test_that("the last step fails and names the package that is missing", {
+  step <- last_step()
+  none <- withr::local_tempdir()
+  withr::local_envvar(
+    PATH = paste(R.home("bin"), Sys.getenv("PATH"), sep = ":"),
+    R_LIBS = "",
+    R_LIBS_USER = none,
+    R_LIBS_SITE = none
+  )
+  run <- processx::run("bash", step, error_on_status = FALSE)
+  expect_true(run$status != 0)
+  expect_match(run$stderr, "no package called .crew.gha.")
+})

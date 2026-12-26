@@ -28,4 +28,4 @@ jobs:
         with:
           script: |
             for (const name of ['ACTIONS_RESULTS_URL', 'ACTIONS_RUNTIME_TOKEN']) core.exportVariable(name, process.env[name])
-      - uses: ./worker
+      - run: bash inst/worker.sh

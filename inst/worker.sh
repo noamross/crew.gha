@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Starts the workers that helper.sh asked for. ../worker/action.yml runs it on an extra runner. The
-# request is an input of the workflow. Ends with an error if none of the workers could do any work:
+# Starts the workers that helper.sh asked for. The last step of the workflow for extra runners runs it. The
+# request is an input of that workflow. Ends with an error if none of the workers could do any work:
 # helper.sh notices that.
 set -uo pipefail
 request=$(jq -r .inputs.request "$GITHUB_EVENT_PATH")
