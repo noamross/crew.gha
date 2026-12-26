@@ -28,5 +28,5 @@ jobs:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }} # tailscale
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }} # tailscale
           tags: tag:ci # tailscale
-      - run: script=$(Rscript -e 'cat(find.package("crew.gha"), "worker.sh", sep = "/")') && bash "$script"
+      - run: script=$(Rscript -e 'cat("\n", find.package("crew.gha"), "/worker.sh", sep = "")' | tail -n 1) && bash "$script"
         shell: bash

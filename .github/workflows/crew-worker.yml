@@ -28,4 +28,6 @@ jobs:
         with:
           script: |
             for (const name of ['ACTIONS_RESULTS_URL', 'ACTIONS_RUNTIME_TOKEN']) core.exportVariable(name, process.env[name])
-      - run: bash inst/worker.sh
+      - run: R CMD INSTALL .
+      - run: script=$(Rscript -e 'cat("\n", find.package("crew.gha"), "/worker.sh", sep = "")' | tail -n 1) && bash "$script"
+        shell: bash

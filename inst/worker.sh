@@ -11,8 +11,9 @@ jq -r '.address, .call | select(length > 9) | "::add-mask::\(.)"' <<<"$request"
 export OMP_NUM_THREADS=${OMP_NUM_THREADS:-1}
 wait=${CREW_GHA_WAIT:-60} # seconds that the pipeline may take to answer
 
-# The pipeline could only suppose how many processors this runner has.
-if ! processors=$(Rscript -e 'invisible(loadNamespace("crew")); cat(parallelly::availableCores())'); then
+# The pipeline could only suppose how many processors this runner has. Only the last line counts: the .Rprofile of a
+# project may print something first.
+if ! processors=$(Rscript -e 'invisible(loadNamespace("crew")); cat("\n", parallelly::availableCores(), sep = "")' | tail -n 1); then
   echo "::error::R cannot load crew here. This workflow has to install the same packages as that of the pipeline."
   exit 1
 fi

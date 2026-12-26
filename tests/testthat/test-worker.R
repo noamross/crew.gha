@@ -98,3 +98,14 @@ test_that("the last step fails and names the package that is missing", {
   expect_true(run$status != 0)
   expect_match(run$stderr, "no package called .crew.gha.")
 })
+
+test_that("what a project prints when R starts does no harm", {
+  withr::local_options(mc.cores = 2)
+  profile <- withr::local_tempfile(lines = 'cat("Good morning.")')
+  github <- local_github(processors = 1)
+  withr::local_envvar(WORKER = last_step(), R_PROFILE_USER = profile)
+  where <- run_tasks(crew_controller_gha(4))
+  expect_length(unique(where$pid[where$machine != ""]), 1)
+  wait_until(\() any(startsWith(github$logs(), "status")))
+  expect_match(github$logs(), "^status 0$", all = FALSE)
+})

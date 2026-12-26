@@ -26,7 +26,7 @@
 | 2026-12-25 | Tasks do not wait for extra runners while there is room on this one, although {crew} counts on them already. | proposed | `scale()` in `R/launcher.R` |
 | 2026-12-25 | For targets that write files, the docs recommend `deployment = "main"`. The package cannot see which targets do so before they fail. | proposed | README, help page |
 | 2026-12-26 | The written workflow has the `concurrency` group `targets-<branch>`, as the template and the skill of r-cloud-pipelines. Two workflows for one pipeline then wait for each other. | proposed | `inst/workflows/pipeline.yml` |
-| 2026-12-26 | The last step of the workflow for extra runners runs `worker.sh` of the installed package. It replaces the action in this repository: the pipeline and the extra runners have one version, and users have nothing to pin. The step prints only its command, and the request comes from the event file, so the address of the tunnel stays out of the log. | proposed | `inst/workflows/crew-worker.yml` |
+| 2026-12-26 | The last step of the workflow for extra runners runs `worker.sh` of the installed package. It replaces the action in this repository: the pipeline and the extra runners have one version, and users have nothing to pin. The step prints only its command, and the request comes from the event file, so the address of the tunnel stays out of the log. Only the last line that R writes counts, because the `.Rprofile` of a project may print something. | proposed | `inst/workflows/crew-worker.yml` |
 
 ## Open questions
 
