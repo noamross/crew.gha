@@ -1,6 +1,7 @@
 ^\.github$
 ^\.claude$
 ^\.agents$
+^\.worktrees$
 ^AGENTS\.md$
 ^CLAUDE\.md$
 ^README\.md$
