@@ -62,8 +62,9 @@ local_github <- function(fail = "", processors = 2, env = parent.frame()) {
     Sys.chmod(file, "0755")
   }
   withr::local_envvar(
-    # R CMD check hides Rscript on Linux.
+    # R CMD check hides Rscript on Linux, and with --as-cran it allows two processors.
     PATH = paste(programs, R.home("bin"), Sys.getenv("PATH"), sep = ":"),
+    `_R_CHECK_LIMIT_CORES_` = NA,
     LOG = folder,
     WORKER = worker,
     FAIL = fail,
