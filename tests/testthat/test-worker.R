@@ -68,7 +68,7 @@ test_that("a runner that nobody answers ends with an error", {
 last_step <- function(env = parent.frame()) {
   project <- withr::local_tempdir(.local_envir = env)
   files <- suppressMessages(use_crew_gha(path = project))
-  line <- tail(readLines(files[[2]]), 1)
+  line <- tail(grep("- run: ", readLines(files[[2]]), value = TRUE), 1)
   expect_match(line, "^      - run: ")
   withr::local_tempfile(
     lines = c("set -e", sub("^ *- run: ", "", line)), # GitHub runs a step with -e

@@ -29,3 +29,4 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }} # tailscale
           tags: tag:ci # tailscale
       - run: script=$(Rscript -e 'cat(find.package("crew.gha"), "worker.sh", sep = "/")') && bash "$script"
+        shell: bash
