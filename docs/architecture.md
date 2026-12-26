@@ -6,8 +6,8 @@ Checked at the first version, 2026-12-25.
 
 1. {targets} gives its tasks to the controller. Several times per second {crew} compares waiting tasks with workers and asks the launcher for more.
 2. The launcher (`R/launcher.R`) starts workers on this runner while there is room, up to `local`. For the rest it counts whole runners and writes their number to the input of `helper.sh`.
-3. `inst/helper.sh` runs beside the pipeline. For the first request it opens the tunnel, waits until its name is known everywhere, and starts the workflow for extra runners with `gh workflow run`. The request holds the address, the port, the R code that starts a worker, and the number of workers.
-4. Each extra runner installs R and the packages and runs `inst/worker.sh`. This counts the processors, opens its end of the tunnel, and starts the workers. They connect to `127.0.0.1` and are ordinary workers of {crew}.
+3. `inst/helper.sh` runs beside the pipeline. For the first request it opens the tunnel, waits until its name is known everywhere, and starts the workflow for extra runners. The request holds the address, the port, the R code that starts a worker, the number of workers, and the commit that is checked out here. GitHub answers with the number of the new run.
+4. Each extra runner checks out the same commit, installs R and the packages and runs `inst/worker.sh`. This counts the processors, opens its end of the tunnel, and starts the workers. They connect to `127.0.0.1` and are ordinary workers of {crew}.
 5. A worker stops when it has had nothing to do for `seconds_idle`. When all workers of a runner have stopped, its job ends.
 
 ```
@@ -16,14 +16,22 @@ runner of the pipeline                          extra runner
     crew controller, listens on 127.0.0.1         crew workers, connect to 127.0.0.1
       ^      | number of runners                      |
       |      v                                        v
-      |   helper.sh -- gh workflow run ------->  worker.sh
+      |   helper.sh -- starts the workflow --->  worker.sh
       |      |                                        |
       +-- cloudflared  <======= Cloudflare =======> cloudflared
 ```
 
+## How many runners
+
+{crew} compares tasks with workers, and also counts on workers that it has started but that have not connected yet. After `seconds_launch` it gives them up and asks for others. An extra runner can take longer than that: it waits for a free machine, or installs many packages. Three rules keep the numbers right:
+
+- **`helper.sh` asks GitHub first** what has become of the runners that it has started (`look()`). It never asks for more than there may be at once, less those that have not finished.
+- **If all runners of a request ended with an error,** something is wrong that will perhaps stay so. The next request is made as usual, then the wait doubles with every failure, beginning with 6 minutes. The same counts if no tunnel opens or GitHub refuses. A runner ends with an error if none of its workers could do any work. That is how `helper.sh` notices.
+- **Tasks do not wait for runners that are on their way** while there is room on this one (`scale()` in `R/launcher.R`).
+
 ## At the end
 
-`terminate()` in the launcher closes the input of `helper.sh`. It then closes the tunnel, waits five seconds, and cancels the runs that it has started. Workers that are connected stop by themselves when the pipeline is gone. Runners that were still installing packages would find nobody, so they are cancelled. `terminate()` waits for this up to 20 seconds, because GitHub stops all processes when the job ends.
+`terminate()` in the launcher creates a file that tells `helper.sh` to leave what it is doing, and closes its input. It then closes the tunnel, waits five seconds, and cancels the runs that it has started. Workers that are connected stop by themselves when the pipeline is gone. Runners that were still installing packages would find nobody, so they are cancelled. `terminate()` waits for this up to 20 seconds, because GitHub stops all processes when the job ends.
 
 If the whole job is cancelled, nobody closes the input. Then the extra runners notice that the connection is lost.
 
@@ -31,17 +39,18 @@ If the whole job is cancelled, nobody closes the input. Then the extra runners n
 
 | Fault | What happens |
 |---|---|
-| No tunnel can be opened | after three attempts a warning, then the pipeline goes on with the workers here |
+| No tunnel can be opened | after three attempts a warning, and the pipeline goes on with the workers here. A later request tries again |
 | The tunnel ends later | the next request opens a new one. Tasks of lost workers are repeated |
-| GitHub refuses the first request | a warning with its answer, no more requests |
-| GitHub refuses a later one | a warning, the next request is made as usual |
+| GitHub refuses a request | a warning with its answer. Later requests wait longer and longer |
+| Extra runners wait for a free machine, or take long to install packages | nothing, they are not asked for twice |
+| Extra runners fail while they are set up, or reach nobody | a warning with a link to them, a new tunnel, and longer and longer waits |
 | An extra runner vanishes | {crew} gives its tasks to other workers, up to `crashes_max` times |
-| A runner starts after the pipeline has ended | it gives up after a minute |
+| A runner starts after the pipeline has ended | it gives up after a minute and ends with an error. Normally it is cancelled before |
 | The pipeline is cancelled or reaches its time limit | busy workers end at once, and the runs of the extra runners stay green |
 
 ## Live tests
 
-48 tasks of 20 s on runners of GitHub with 4 processors, 2026-12-25. "Built" counts all targets of the run: the tasks, their input and the pattern as a whole. Seconds count from the start of the first task to the end of the last one. `.github/live/report.R` makes these numbers, the links lead to the logs.
+48 tasks of 20 s on runners of GitHub with 4 processors, 2026-12-25. These runs used the scripts as they were before the review that led to "How many runners". "Built" counts all targets of the run: the tasks, their input and the pattern as a whole. Seconds count from the start of the first task to the end of the last one. `.github/live/report.R` makes these numbers, the links lead to the logs.
 
 | Case | Run | Built | Skipped | Seconds | What happened |
 |---|---|---|---|---|---|

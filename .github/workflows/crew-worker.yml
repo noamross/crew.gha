@@ -6,6 +6,7 @@ on:
     inputs:
       request: {description: What the pipeline asks for, type: string, required: true}
       parent: {description: The run of the pipeline, type: string, required: true}
+      sha: {description: The commit that the pipeline works with, type: string, required: true}
 
 permissions:
   contents: read
@@ -20,6 +21,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
+        with: {ref: '${{ inputs.sha }}'}
       - uses: noamross/r-cloud-pipelines/actions/setup-r@9ad3ea3870f6b046087a4252456fd95b070f4fa9
         with: {packages: noamross/tarchive@first-version}
       - uses: actions/github-script@v9 # for the case with store=true

@@ -37,18 +37,29 @@ test_that("a runner ends without an error if the pipeline is gone while it works
   for (i in 1:4) {
     controller$push(Sys.sleep(30))
   }
-  until <- function(happened) {
-    for (i in 1:100) {
-      if (happened()) {
-        return(invisible())
-      }
-      controller$scale()
-      Sys.sleep(0.2)
-    }
-    stop("waited too long")
-  }
-  until(\() controller$client$status()[["executing"]] == 4)
+  wait_until(\() {
+    controller$scale()
+    controller$client$status()[["executing"]] == 4
+  })
   controller$terminate()
-  until(\() any(startsWith(github$logs(), "status")))
+  wait_until(\() any(startsWith(github$logs(), "status")))
   expect_match(github$logs(), "^status 0$", all = FALSE)
+})
+
+test_that("a runner that nobody answers ends with an error", {
+  github <- local_github()
+  # A worker that cannot connect ends with status 1.
+  request <- c(
+    r"({"inputs": {"request": "{\"address\": \"\", \"port\": \"1\",)",
+    r"(\"call\": \"quit(status = 1)\", \"processes\": \"2\", \"given\": \"TRUE\"}"}})"
+  )
+  event <- withr::local_tempfile(lines = paste(request, collapse = " "))
+  withr::local_envvar(GITHUB_EVENT_PATH = event)
+  run <- processx::run(
+    "bash",
+    system.file("worker.sh", package = "crew.gha"),
+    error_on_status = FALSE
+  )
+  expect_equal(run$status, 1)
+  expect_match(run$stdout, "::error::.*ended, or")
 })

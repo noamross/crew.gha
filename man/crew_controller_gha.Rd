@@ -11,13 +11,15 @@ crew_controller_gha(
   runner = "ubuntu-latest",
   connect = c("cloudflare", "tailscale"),
   workflow = "crew-worker.yml",
+  name = NULL,
   seconds_idle = 60,
   seconds_launch = 180,
   ...
 )
 }
 \arguments{
-\item{workers}{Largest number of workers at once, on all runners together.}
+\item{workers}{Largest number of workers at once, on all runners together.
+Only whole runners are added, so it can be a few less.}
 
 \item{local}{How many of them run on this machine. \code{NULL} means one per
 processor.}
@@ -36,10 +38,15 @@ GitHub has a
 
 \item{workflow}{File name of the workflow for the extra runners.}
 
+\item{name}{Name of the controller, for groups of controllers and
+\code{targets::tar_resources_crew()}. \code{NULL} means a random one.}
+
 \item{seconds_idle}{Seconds without a task after which a worker stops.}
 
-\item{seconds_launch}{Seconds that a worker may take to connect. An extra
-runner has to install R and your packages first.}
+\item{seconds_launch}{Seconds after which an extra runner that has not
+connected yet counts as missing. If GitHub says that it has ended, it is
+replaced. If it still waits for a free machine or installs packages,
+nothing happens.}
 
 \item{...}{More arguments of \code{\link[crew:crew_controller]{crew::crew_controller()}}, for example
 \code{crashes_max}.}
@@ -51,28 +58,31 @@ A controller of \pkg{crew}.
 In a job of GitHub Actions, tasks run on this runner first. If more are
 waiting, the controller starts further runners, up to \code{workers}. They stop
 when they have had nothing to do for \code{seconds_idle}. On any other computer
-you get \code{\link[crew:crew_controller_local]{crew::crew_controller_local()}} with \code{local} workers, so the same
-code works everywhere.
+you get local workers, as many as \code{local} says, so the same code works
+everywhere.
 }
 \details{
 The extra runners run a workflow of your repository. \code{\link[=use_crew_gha]{use_crew_gha()}} writes
 it, together with one for the pipeline. The step that runs your code needs
-\code{permissions: actions: write} and \verb{env: GH_TOKEN: $\{\{ github.token \}\}}.
+\code{permissions: actions: write} and \verb{env: GH_TOKEN: $\{\{ github.token \}\}}, and
+the programs \code{gh}, \code{jq} and \code{curl}, which GitHub's own runners have.
+
+If no connection can be made, or GitHub refuses, the pipeline goes on with
+the workers of this runner, and a warning in the log says why. After the
+first failure the next request is made as usual, then the time between two
+requests doubles with every failure.
 }
 \section{How runners connect}{
 
 \itemize{
 \item \code{"cloudflare"} opens a free tunnel of Cloudflare. It needs no account and
 comes without any guarantee. Traffic is encrypted from end to end. The
-address of the tunnel is random and masked in the logs, but whoever knows
-it can try to connect. Do not use it for confidential data.
+address of the tunnel is random and stays out of the logs, but whoever
+knows it can try to connect. Do not use it for confidential data.
 \item \code{"tailscale"} uses a private network of Tailscale, which this runner and
 the extra ones must have joined before, for example with
 \code{tailscale/github-action}.
 }
-
-If no connection can be made, the pipeline goes on with the workers of this
-runner.
 }
 
 \section{With targets}{
@@ -80,6 +90,13 @@ runner.
 Results come back to this runner, so set
 \code{tar_option_set(storage = "main", retrieval = "main")}. The exception is a
 store that all runners can reach, such as those of the package \pkg{tarchive}.
+
+Files are different. Each runner has a disk of its own with the files of your
+repository. A file that a target writes on another runner is lost, and
+\code{tar_make()} stops after a minute with "does not exist or has incorrect
+hash". So give targets that write files, also reports, or that read files
+made by other targets, the argument \code{deployment = "main"}. They then run on
+this runner. Targets that only name a file of your repository need nothing.
 }
 
 \examples{

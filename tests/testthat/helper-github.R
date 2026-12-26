@@ -1,8 +1,14 @@
 # An imitation of a job on GitHub. Programs of the same names stand in for gh, cloudflared and
-# curl. An extra runner is a process on this computer that runs inst/worker.sh.
-# `fail` names what does not work: "gh", "gh later" (only the first request works), "cloudflared",
-# "cloudflared later" (each tunnel lasts three seconds), or "first name" (nobody knows the name of
-# the first tunnel). `processors` is what an extra runner has.
+# curl. An extra runner is a process on this computer that runs inst/worker.sh, with a disk of its
+# own. `processors` is what it has. `fail` names what does not work:
+#   "gh"                 GitHub refuses every request
+#   "gh later"           GitHub refuses all requests but the first
+#   "queue"              runners are asked for, but none starts
+#   "setup"              every extra runner fails before it starts its workers
+#   "no crew"            the extra runners do not have the package crew
+#   "cloudflared"        no tunnel can be opened
+#   "cloudflared later"  each tunnel lasts three seconds
+#   "first name"         nobody knows the name of the first tunnel
 local_github <- function(fail = "", processors = 2, env = parent.frame()) {
   skip_on_os("windows")
   skip_if(Sys.which("jq") == "", "jq is not installed")
@@ -11,24 +17,41 @@ local_github <- function(fail = "", processors = 2, env = parent.frame()) {
   programs <- file.path(folder, "bin")
   dir.create(programs)
   imitations <- list(
+    # Every run has a folder, with one file for each of its runners that says how it is.
     gh = c(
       'echo "$*" >>"$LOG/gh"',
-      'asked=$(grep -c "^workflow run" "$LOG/gh")',
-      '[ "$FAIL" != gh ] || { echo "HTTP 403" >&2; exit 1; }',
-      '[ "$FAIL" != "gh later" ] || [ "$asked" = 1 ] || { echo "HTTP 502" >&2; exit 1; }',
-      '[ "$1 $2" = "workflow run" ] || exit 0',
-      'event=$(mktemp "$LOG/event-XXXXXX") && jq "{inputs: .}" >"$event"',
-      'for i in $(jq -r ".inputs.request | fromjson | .machines[]" "$event"); do',
-      '  machine=$i-$RANDOM',
-      '  export MACHINE=$machine GITHUB_EVENT_PATH=$event R_PARALLELLY_AVAILABLECORES_SYSTEM=$PROCESSORS',
-      '  nohup bash -c \'bash "$WORKER"; echo "status $?"\' >"$LOG/worker-$machine" 2>&1 &',
+      'state() { cat "$LOG/run-$1"/* | jq -Rn "[inputs | if . == \\"busy\\" then {status: \\"in_progress\\", conclusion: \\"\\"}',
+      '  else {status: \\"completed\\", conclusion: .} end] | {jobs: ., status: (if all(.[]; .status == \\"completed\\")',
+      '  then \\"completed\\" else \\"in_progress\\" end)}"; }',
+      'case "$1 $2" in',
+      '"api repos/me/project/actions/workflows/crew-worker.yml/dispatches") ;;',
+      '"run view") state "$3" | jq -r "${!#}"; exit ;;',
+      '"run cancel") for runner in $(grep -l busy "$LOG/run-$3"/*); do echo cancelled >"$runner"; done; exit ;;',
+      '*) echo "unknown command" >&2; exit 1 ;;',
+      'esac',
+      'asked=$(grep -c "/dispatches" "$LOG/gh")',
+      '[ "$FAIL" != gh ] || { echo "gh: Forbidden (HTTP 403)" >&2; exit 1; }',
+      '[ "$FAIL" != "gh later" ] || [ "$asked" = 1 ] || { echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; }',
+      'export GITHUB_EVENT_PATH=$LOG/event-$asked R_PARALLELLY_AVAILABLECORES_SYSTEM=$PROCESSORS',
+      'cat >"$GITHUB_EVENT_PATH"',
+      'run=$LOG/run-$((100 + asked))',
+      'mkdir "$run"',
+      'for i in $(jq -r ".inputs.request | fromjson | .machines[]" "$GITHUB_EVENT_PATH"); do',
+      '  export MACHINE=$asked-$i STATE=$run/$i',
+      '  echo busy >"$STATE"',
+      '  [ "$FAIL" != queue ] || continue',
+      '  [ "$FAIL" != setup ] || { echo failure >"$STATE"; continue; }',
+      '  [ "$FAIL" != "no crew" ] || export R_LIBS= R_LIBS_USER=$LOG/none R_LIBS_SITE=$LOG/none',
+      '  mkdir "$LOG/disk-$MACHINE" && cd "$LOG/disk-$MACHINE"',
+      '  nohup bash -c \'bash "$WORKER"; status=$?; echo "status $status"',
+      '    [ $status = 0 ] && echo success >"$STATE" || echo failure >"$STATE"\' >"$LOG/worker-$MACHINE" 2>&1 &',
       'done',
-      'echo "https://github.com/me/project/actions/runs/123"'
+      'echo $((100 + asked))'
     ),
     # Both ends are on this computer, so the port that the other end would open is open already.
     cloudflared = c(
       'if [ "$1" = tunnel ]; then',
-      '  echo tunnel >>"$LOG/tunnels"',
+      '  echo $$ >>"$LOG/tunnels"',
       '  if [ "$FAIL" = cloudflared ]; then',
       '    echo "failed: Post \\"https://api.trycloudflare.com/tunnel\\": deadline exceeded" >&2',
       '    exit 1',
@@ -75,39 +98,43 @@ local_github <- function(fail = "", processors = 2, env = parent.frame()) {
     GITHUB_RUN_ID = "1",
     GITHUB_REF_NAME = "main",
     GITHUB_HEAD_REF = "",
+    GITHUB_SHA = "0123abc",
+    GITHUB_STEP_SUMMARY = file.path(folder, "page"),
     GH_TOKEN = "not-a-token",
     .local_envir = env
   )
-  asked <- function() {
-    events <- list.files(folder, "^event-", full.names = TRUE)
-    counts <- vapply(
-      events,
-      \(file) {
-        processx::run(
-          "jq",
-          c("-r", ".inputs.request | fromjson | .machines | length", file)
-        )$stdout
-      },
-      ""
-    )
-    sum(as.integer(counts))
+  # What was sent to GitHub, one element for each request
+  requests <- function() {
+    files <- list.files(folder, "^event-", full.names = TRUE)
+    lapply(files, \(file) {
+      field <- \(filter) processx::run("jq", c("-r", filter, file))$stdout
+      list(
+        ref = trimws(field(".ref")),
+        sha = trimws(field(".inputs.sha")),
+        call = field(".inputs.request | fromjson | .call"),
+        machines = as.integer(field(
+          ".inputs.request | fromjson | .machines | length"
+        ))
+      )
+    })
   }
-  # What the extra runners wrote into their logs
-  logs <- function() {
-    unlist(lapply(list.files(folder, "^worker-", full.names = TRUE), readLines))
-  }
-  # The commands that gh got
-  commands <- function() {
-    file <- file.path(folder, "gh")
+  lines <- function(name) {
+    file <- file.path(folder, name)
     if (file.exists(file)) readLines(file)
   }
-  tunnels <- \() length(readLines(file.path(folder, "tunnels")))
   list(
     folder = folder,
-    asked = asked,
-    logs = logs,
-    commands = commands,
-    tunnels = tunnels
+    requests = requests,
+    # How many extra runners were asked for
+    asked = \() sum(vapply(requests(), \(x) x$machines, 0L)),
+    # What the extra runners wrote into their logs
+    logs = \() unlist(lapply(list.files(folder, "^worker-"), lines)),
+    # The commands that gh got
+    commands = \() lines("gh"),
+    # What is on the page of the run
+    page = \() lines("page"),
+    # The processes of the tunnels
+    tunnels = \() as.integer(lines("tunnels"))
   )
 }
 
@@ -130,4 +157,29 @@ push_and_collect <- function(controller, n, seconds) {
   }
   controller$wait(seconds_timeout = 60)
   do.call(rbind, controller$collect()$result)
+}
+
+is_running <- function(pid) {
+  processx::run("kill", c("-0", pid), error_on_status = FALSE)$status == 0
+}
+
+# Runs code in another R process, as a pipeline does, and returns what it writes into the log
+log_of <- function(...) {
+  script <- withr::local_tempfile(lines = c(...))
+  processx::run(
+    file.path(R.home("bin"), "Rscript"),
+    script,
+    stderr_to_stdout = TRUE,
+    error_on_status = FALSE
+  )$stdout
+}
+
+wait_until <- function(happened) {
+  for (i in 1:100) {
+    if (happened()) {
+      return(invisible())
+    }
+    Sys.sleep(0.2)
+  }
+  stop("waited too long")
 }

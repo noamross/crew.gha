@@ -9,7 +9,17 @@ class_launcher <- R6Class(
       super$initialize(...)
       private$.runners <- runners
     },
-    # crew counts the workers that it launched. A runner brings several, so only whole runners count.
+    # crew also counts on workers that have not connected yet. Extra runners take a while or may not
+    # come at all, so tasks do not wait for them while there is room here.
+    scale = function(status, throttle = NULL) {
+      room <- private$.room()
+      age <- \(x) difftime(Sys.time(), x$get_start_time(), units = "secs")
+      starting <- sum(vapply(private$.local, age, 0) < 5)
+      tasks <- status[["awaiting"]] + status[["executing"]]
+      self$launch(min(room, tasks - status[["connections"]] - starting))
+      super$scale(status, throttle)
+    },
+    # A runner brings several workers, so crew must count whole runners.
     launch = function(n = 1L) {
       here <- min(n, private$.room())
       machines <- ceiling((n - here) / private$.runners$processes)
@@ -30,8 +40,9 @@ class_launcher <- R6Class(
     },
     terminate = function() {
       if (!is.null(private$.helper)) {
-        # The helper ends when its input does. It cancels runners that are not needed any more, so
-        # it must end before the job does.
+        # The helper ends when its input does, and the file tells it to leave what it is doing. It
+        # cancels runners that are not needed any more, so it must end before the job does.
+        file.create(private$.over)
         close(private$.helper$get_input_connection())
         private$.helper$wait(20000)
         private$.helper <- NULL
@@ -43,6 +54,7 @@ class_launcher <- R6Class(
     .runners = NULL,
     .local = list(),
     .helper = NULL,
+    .over = NULL,
     .room = function() {
       private$.local <- Filter(\(x) x$is_alive(), private$.local)
       max(0L, private$.runners$local - length(private$.local))
@@ -53,7 +65,13 @@ class_launcher <- R6Class(
     .ask = function(call, machines) {
       if (is.null(private$.helper)) {
         check_storage()
-        private$.helper <- start_helper(call, self$url, private$.runners)
+        private$.over <- tempfile("crew.gha-over-")
+        private$.helper <- start_helper(
+          call,
+          self$url,
+          private$.runners,
+          private$.over
+        )
       }
       private$.helper$write_input(paste0(machines, "\n"))
     }
@@ -61,7 +79,7 @@ class_launcher <- R6Class(
 )
 
 # inst/helper.sh opens the connection and starts the workflow, so that crew does not wait for them.
-start_helper <- function(call, url, runners) {
+start_helper <- function(call, url, runners, over) {
   processx::process$new(
     "bash",
     system.file("helper.sh", package = "crew.gha", mustWork = TRUE),
@@ -73,7 +91,9 @@ start_helper <- function(call, url, runners) {
       RUNNER = runners$label,
       PROCESSES = runners$processes,
       GIVEN = runners$given,
-      WORKFLOW = runners$workflow
+      MOST = runners$most,
+      WORKFLOW = runners$workflow,
+      OVER = over
     ),
     stdin = "|",
     stdout = "",

@@ -16,7 +16,15 @@
 | 2026-12-25 | At the end, runners that still install packages are cancelled. The others notice that the pipeline is gone. | proposed | end of `inst/helper.sh` |
 | 2026-12-25 | With files on the runner of the pipeline, `storage = "main"` and `retrieval = "main"` are required, and the controller stops without them. | proposed | `check_storage()` |
 | 2026-12-25 | A tunnel whose name does not work after 30 s is replaced, twice at most. Of 12 names that were asked for from a Mac, 10 worked within 5 s and two after 13 s. In one of the first five runs on GitHub 30 s were not enough. | proposed | `open_tunnel()` in `inst/helper.sh` |
-| 2026-12-25 | Extra runners end without an error when the pipeline is gone, so that nobody gets a mail about a failed run. | proposed | `work()` in `inst/worker.sh` |
+| 2026-12-25 | Extra runners end without an error when the pipeline is gone while they work. Those of which no worker could do anything end with an error, because `helper.sh` has to notice them. | proposed | `inst/worker.sh` |
+| 2026-12-25 | Before `helper.sh` asks for more runners, it asks GitHub what has become of the earlier ones. {crew} gives up workers after `seconds_launch`, but runners that wait or install packages still come. With the defaults, that could have started about 330 runners in one long pipeline. | proposed | `look()` in `inst/helper.sh` |
+| 2026-12-25 | After failures in a row the time between two requests doubles, from 6 minutes on. Stopping for good would leave a long pipeline alone after a short fault of GitHub. | proposed | `failed()` in `inst/helper.sh` |
+| 2026-12-25 | There are never more workers than `workers`. As only whole runners are added, there can be fewer. If less than one runner is allowed, one with fewer workers comes. | proposed | `R/crew_controller_gha.R` |
+| 2026-12-25 | Extra runners check out the commit of the pipeline, not the newest one of the branch. Otherwise a push during a long pipeline would mix data and packages of two versions. | proposed | `ask()` in `inst/helper.sh`, input `sha` of the workflow |
+| 2026-12-25 | The workflow is started through GitHub's interface with `return_run_details`. `gh workflow run` prints the number of the run only in new versions. | proposed | `ask()` in `inst/helper.sh` |
+| 2026-12-25 | The log of the pipeline does not contain the address at all, not even as a mask. In output that somebody redirects into a file, a mask would show it. | proposed | `open_tunnel()` in `inst/helper.sh` |
+| 2026-12-25 | Tasks do not wait for extra runners while there is room on this one, although {crew} counts on them already. | proposed | `scale()` in `R/launcher.R` |
+| 2026-12-25 | For targets that write files, the docs recommend `deployment = "main"`. The package cannot see which targets do so before they fail. | proposed | README, help page |
 
 ## Open questions
 

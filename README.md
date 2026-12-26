@@ -5,7 +5,7 @@ Lets a pipeline in GitHub Actions use several runners. The job that runs the pip
 - **Nothing to set up:** no server, no account, no cluster. Two workflow files are enough.
 - **Only as many runners as needed.** If all targets are up to date, no extra runner starts.
 - **The same code works everywhere.** On your computer you get local workers.
-- **If something fails, the pipeline goes on:** without a connection with the workers that it has, and when a runner vanishes, crew repeats its tasks elsewhere.
+- **If something fails, the pipeline goes on:** without a connection with the workers that it has, and when a runner vanishes, crew repeats its tasks elsewhere. Runners that fail again and again are asked for less and less often.
 
 The package is new and may still change.
 
@@ -36,6 +36,14 @@ pak::pak("noamross/crew.gha")
 4. Start the workflow "Pipeline" on the page "Actions" of your repository.
 
 `workers` is the largest number at once, on all runners together. The runner of the pipeline and each extra one get one worker per processor. You can set both numbers.
+
+**Give targets that write files, also reports, `deployment = "main"`:**
+
+```r
+tar_target(plot, save_plot(data), format = "file", deployment = "main")
+```
+
+They then run on the runner of the pipeline. Every runner has a disk of its own with the files of your repository, so a file that a target writes elsewhere is lost, and `tar_make()` stops after a minute with "does not exist or has incorrect hash". The same is true for targets that read files which other targets made. Targets that only name a file of your repository need nothing.
 
 ## When does it pay?
 
@@ -71,7 +79,7 @@ All traffic is encrypted from one R process to the other, also inside the tunnel
 
 ## Limits
 
-- The runners need Linux. On others, install `cloudflared` first.
+- The runners need Linux. On others, install `cloudflared` first. The runner of the pipeline needs `gh`, `jq` and `curl`, which GitHub's own ones have.
 - GitHub limits how many jobs [run at once](https://docs.github.com/en/actions/reference/limits#job-concurrency-limits-for-github-hosted-runners) and how long a job may take: 6 hours.
 - The step that runs the pipeline needs `permissions: actions: write` and `GH_TOKEN`. The workflow that `use_crew_gha()` writes has both.
 

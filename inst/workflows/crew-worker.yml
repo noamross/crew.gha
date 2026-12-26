@@ -6,6 +6,7 @@ on:
     inputs:
       request: {description: What the pipeline asks for, type: string, required: true}
       parent: {description: The run of the pipeline, type: string, required: true}
+      sha: {description: The commit that the pipeline works with, type: string, required: true}
 
 permissions:
   contents: read
@@ -20,6 +21,7 @@ jobs:
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v6
+        with: {ref: '${{ inputs.sha }}'}
       - uses: noamross/r-cloud-pipelines/actions/setup-r@main
       - uses: tailscale/github-action@v4 # tailscale
         with: # tailscale
