@@ -15,6 +15,8 @@
 | 2026-12-25 | Without a tunnel, or if GitHub refuses, the pipeline goes on with the workers that it has, and a warning says why. | proposed | `inst/helper.sh` |
 | 2026-12-25 | At the end, runners that still install packages are cancelled. The others notice that the pipeline is gone. | proposed | end of `inst/helper.sh` |
 | 2026-12-25 | With files on the runner of the pipeline, `storage = "main"` and `retrieval = "main"` are required, and the controller stops without them. | proposed | `check_storage()` |
+| 2026-12-25 | A tunnel whose name does not work after 30 s is replaced, twice at most. Of 12 names that were asked for from a Mac, 10 worked within 5 s and two after 13 s. In one of the first five runs on GitHub 30 s were not enough. | proposed | `open_tunnel()` in `inst/helper.sh` |
+| 2026-12-25 | Extra runners end without an error when the pipeline is gone, so that nobody gets a mail about a failed run. | proposed | `work()` in `inst/worker.sh` |
 
 ## Open questions
 

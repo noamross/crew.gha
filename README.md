@@ -31,7 +31,7 @@ pak::pak("noamross/crew.gha")
    )
    ```
 
-3. Add crew.gha and your other packages to `DESCRIPTION`, `renv.lock` or `rproj.lock`. All runners install them from there.
+3. Add crew.gha and your other packages to `DESCRIPTION` (with `Remotes: noamross/crew.gha`), `renv.lock` or `rproj.lock` (with `rig proj add noamross/crew.gha`). All runners install them from there.
 
 4. Start the workflow "Pipeline" on the page "Actions" of your repository.
 
@@ -41,7 +41,24 @@ pak::pak("noamross/crew.gha")
 
 An extra runner needs some time before its first task: it starts, installs R and your packages, and connects. So it helps pipelines with many tasks that take longer than a few minutes in total. [Measurements](https://github.com/noamross/r-cloud-pipelines/blob/main/bench/runners/findings.md) show times and costs. Extra runners are free in public repositories. In private ones GitHub bills each by the minute.
 
-Every result travels through the runner of the pipeline. For large results use a store that all runners can reach, such as those of [tarchive](https://github.com/noamross/tarchive). Then the workers can store them by themselves with `storage = "worker"`.
+## Large results
+
+Every result travels through the runner of the pipeline. With a store that all runners can reach, workers write and read results by themselves. [tarchive](https://github.com/noamross/tarchive) has such stores, for example in the cache of GitHub Actions:
+
+```r
+tar_option_set(
+  controller = crew.gha::crew_controller_gha(workers = 16),
+  repository = tarchive::tar_cas_layered(
+    tarchive::cas_local(),
+    tarchive::cas_actions_cache(),
+    upload = "now" # other runners need the results at once
+  ),
+  storage = "worker",
+  retrieval = "worker"
+)
+```
+
+Both workflows then need the step that passes on the token of the cache, see [In GitHub Actions](https://github.com/noamross/tarchive#in-github-actions). In a test with 48 results of 10 MB this was not faster yet: 107 s, and 112 s without it.
 
 ## How the runners find each other
 
