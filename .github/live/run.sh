@@ -22,7 +22,7 @@ gh run view "$run" --json conclusion,jobs --jq '.conclusion, (.jobs[].steps[] | 
 for id in $extra; do gh run view "$id" --json conclusion,jobs --jq '"extra run '"$id"': \(.conclusion), \(.jobs | length) runner(s)"' 2>/dev/null; done
 # Every line begins with the job, the step and the time, with tabs between them.
 cat "$logs"/* | LC_ALL=C awk -F'\t' '
-  $2 ~ /worker|tar_make|report/ && $3 ~ /Z (crew\.gha: |##\[(warning|error)\]|\*\*Live|From the first|\| |.*on purpose)/ {
+  $2 ~ /worker|tar_make|report/ && $3 ~ /Z (crew\.gha: |##\[(warning|error)\]|\*\*Live|From the first|Results read|\| |.*on purpose)/ {
     sub(/^[^T]*T/, "", $3); sub(/\.[0-9]*Z /, " ", $3); print $1, substr($3, 1, 230)
   }'
 echo "lines with the address of a tunnel: $(cat "$logs"/* | grep -c trycloudflare)"

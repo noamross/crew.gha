@@ -8,6 +8,7 @@
 #   WORKFLOW             the workflow that they run
 set -euo pipefail
 folder=$(mktemp -d)
+trap 'rm -rf "$folder"' EXIT
 tunnel=''
 runs=()
 wait=${CREW_GHA_WAIT:-30} # seconds for each step of opening the tunnel
@@ -84,6 +85,5 @@ done
 # that are still being set up are not needed any more.
 exec >/dev/null 2>&1
 [ -z "$tunnel" ] || kill "$tunnel" || true
-rm -rf "$folder"
 sleep "${CREW_GHA_WAIT:-5}"
 for run in "${runs[@]+"${runs[@]}"}"; do [ -z "$run" ] || "$gh" run cancel "$run" --repo "$GITHUB_REPOSITORY" || true; done

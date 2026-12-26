@@ -21,5 +21,34 @@ test_that("a given number of workers stays as it is", {
   where <- run_tasks(crew_controller_gha(4, local = 1, processes = 3))
   expect_equal(length(unique(where$pid[where$machine != ""])), 3)
   expect_no_match(github$logs(), "::warning::")
-  expect_match(github$logs(), "3 workers on 1 processor", all = FALSE)
+  expect_match(
+    github$logs(),
+    "3 worker(s) on 1 processor",
+    all = FALSE,
+    fixed = TRUE
+  )
+})
+
+test_that("a runner ends without an error if the pipeline is gone while it works", {
+  github <- local_github()
+  controller <- crew_controller_gha(4, local = 1, processes = 3)
+  controller$start()
+  withr::defer(controller$terminate())
+  for (i in 1:4) {
+    controller$push(Sys.sleep(30))
+  }
+  until <- function(happened) {
+    for (i in 1:100) {
+      if (happened()) {
+        return(invisible())
+      }
+      controller$scale()
+      Sys.sleep(0.2)
+    }
+    stop("waited too long")
+  }
+  until(\() controller$client$status()[["executing"]] == 4)
+  controller$terminate()
+  until(\() any(startsWith(github$logs(), "status")))
+  expect_match(github$logs(), "^status 0$", all = FALSE)
 })

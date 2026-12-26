@@ -46,6 +46,7 @@ bash .github/live/run.sh -f label=<name>   # one test on GitHub's runners, see "
 | time limit, then continued | `-f label=e -f minutes=1`, then the same again |
 | 10 MB per result | `-f label=f -f megabytes=10` |
 | smaller runners than supposed | `-f label=g -f runner=ubuntu-slim` |
+| workers keep and read results by themselves, with tarchive | `-f label=h -f megabytes=10 -f store=true` |
 
 After a change to a script in `inst/`: on demand, vanish, cancelled. The last line of the script's report must say that no log has the address of a tunnel. Several cases can run at the same time, as long as they need no more than 20 runners together.
 

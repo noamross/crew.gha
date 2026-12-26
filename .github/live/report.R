@@ -50,3 +50,7 @@ if (length(built) > 0) {
 if (file.exists("lose.log")) {
   cat("\n", readLines("lose.log"), "\n")
 }
+if (Sys.getenv("STORE") == "true") {
+  way <- strsplit(tar_read(read), " -> ")
+  cat("\nResults read on another runner than they were made on:", sum(vapply(way, \(x) x[[1]] != x[[2]], NA)), "of", length(way), "\n")
+}

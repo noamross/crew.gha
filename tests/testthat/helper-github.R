@@ -21,7 +21,7 @@ local_github <- function(fail = "", processors = 2, env = parent.frame()) {
       'for i in $(jq -r ".inputs.request | fromjson | .machines[]" "$event"); do',
       '  machine=$i-$RANDOM',
       '  export MACHINE=$machine GITHUB_EVENT_PATH=$event R_PARALLELLY_AVAILABLECORES_SYSTEM=$PROCESSORS',
-      '  nohup bash "$WORKER" >"$LOG/worker-$machine" 2>&1 &',
+      '  nohup bash -c \'bash "$WORKER"; echo "status $?"\' >"$LOG/worker-$machine" 2>&1 &',
       'done',
       'echo "https://github.com/me/project/actions/runs/123"'
     ),
@@ -62,7 +62,8 @@ local_github <- function(fail = "", processors = 2, env = parent.frame()) {
     Sys.chmod(file, "0755")
   }
   withr::local_envvar(
-    PATH = paste(programs, Sys.getenv("PATH"), sep = ":"),
+    # R CMD check hides Rscript on Linux.
+    PATH = paste(programs, R.home("bin"), Sys.getenv("PATH"), sep = ":"),
     LOG = folder,
     WORKER = worker,
     FAIL = fail,

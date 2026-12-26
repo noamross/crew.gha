@@ -11,6 +11,7 @@ on:
       megabytes: {description: Size of each result, type: string, default: '0.01'}
       minutes: {description: Time limit of the pipeline, type: string, default: '10'}
       lose: {description: Cancel the first extra runners while they work, type: boolean, default: false}
+      store: {description: Workers keep and read results in the Actions cache by themselves, type: boolean, default: false}
 
 permissions:
   contents: read
@@ -30,13 +31,16 @@ jobs:
       LABEL: ${{ inputs.runner }}
       SECONDS_PER_TASK: ${{ inputs.seconds }}
       MEGABYTES: ${{ inputs.megabytes }}
+      STORE: ${{ inputs.store }}
       GH_TOKEN: ${{ github.token }}
+      TAR_ASK: 'false'
     steps:
       - uses: actions/checkout@v6
       - uses: noamross/r-cloud-pipelines/actions/setup-r@9ad3ea3870f6b046087a4252456fd95b070f4fa9
+        with: {packages: noamross/tarchive@first-version}
       - run: R CMD INSTALL ../..
       - uses: noamross/r-cloud-pipelines/actions/targets-store/restore@9ad3ea3870f6b046087a4252456fd95b070f4fa9
-        with: {path: .github/live/_targets, name: 'live-${{ inputs.label }}'}
+        with: {path: .github/live/_targets, name: 'live-${{ inputs.label }}', cache-token: '${{ inputs.store }}'}
       - if: inputs.lose
         run: nohup bash lose.sh >lose.log 2>&1 &
       - run: Rscript -e 'targets::tar_make()'

@@ -17,26 +17,32 @@ if [ "$(field given)" = FALSE ] && [ "$processors" != "$processes" ]; then
   echo "::warning::This runner has $processors processor(s), the one of the pipeline has $processes. Set processes = $processors in crew_controller_gha()."
   [ "$processors" -gt "$processes" ] || processes=$processors
 fi
-echo "crew.gha: $processes workers on $processors processor(s)"
+echo "crew.gha: $processes worker(s) on $processors processor(s)"
 
 if [ -n "$address" ]; then
-  folder=$(mktemp -d)
+  folder=$(mktemp -d) tunnel=''
+  trap 'rm -rf "$folder"; [ -z "$tunnel" ] || kill "$tunnel"' EXIT
   # shellcheck source=inst/cloudflared.sh
   source "$(dirname "$0")/cloudflared.sh"
   install_cloudflared "$folder" || exit 1
   cloudflared access tcp --hostname "$address" --url "127.0.0.1:$port" >"$folder/log" 2>&1 &
   tunnel=$!
-  trap 'kill $tunnel; rm -rf "$folder"' EXIT
   until (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null || [ $SECONDS -gt "$wait" ]; do sleep 0.1; done
 fi
 
-# R ends with status 1 if nobody answers.
 work() {
   local end=$((SECONDS + wait)) status
   while true; do
     Rscript --no-save --no-restore -e "$call"
     status=$?
-    [ $status = 1 ] || return $status
+    case $status in
+    1) ;; # nobody answers
+    143) # crew ends a busy worker like this when it has lost the connection
+      echo "crew.gha: the pipeline is gone"
+      return 0
+      ;;
+    *) return $status ;;
+    esac
     if [ $SECONDS -ge $end ]; then
       echo "::warning::The run that asked for this runner did not answer."
       return 0
