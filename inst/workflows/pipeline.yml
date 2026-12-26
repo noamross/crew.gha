@@ -7,7 +7,7 @@ permissions:
   actions: write # start the extra runners
 
 concurrency: # one run after the other, so that each builds on the results of the last one
-  group: pipeline-${{ github.ref }}
+  group: targets-${{ github.ref }} # the same in every workflow that uses this store
 
 jobs:
   pipeline:

@@ -25,6 +25,7 @@
 | 2026-12-25 | The log of the pipeline does not contain the address at all, not even as a mask. In output that somebody redirects into a file, a mask would show it. | proposed | `open_tunnel()` in `inst/helper.sh` |
 | 2026-12-25 | Tasks do not wait for extra runners while there is room on this one, although {crew} counts on them already. | proposed | `scale()` in `R/launcher.R` |
 | 2026-12-25 | For targets that write files, the docs recommend `deployment = "main"`. The package cannot see which targets do so before they fail. | proposed | README, help page |
+| 2026-12-26 | The written workflow has the `concurrency` group `targets-<branch>`, as the template and the skill of r-cloud-pipelines. Two workflows for one pipeline then wait for each other. | proposed | `inst/workflows/pipeline.yml` |
 
 ## Open questions
 

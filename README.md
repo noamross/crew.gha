@@ -43,7 +43,7 @@ pak::pak("noamross/crew.gha")
 tar_target(plot, save_plot(data), format = "file", deployment = "main")
 ```
 
-They then run on the runner of the pipeline. Every runner has a disk of its own with the files of your repository, so a file that a target writes elsewhere is lost, and `tar_make()` stops after a minute with "does not exist or has incorrect hash". The same is true for targets that read files which other targets made. Targets that only name a file of your repository need nothing.
+They then run on the runner of the pipeline. Every extra runner has a disk of its own with the files of your repository, so a file that a target writes elsewhere is lost, and `tar_make()` stops after a minute with "does not exist or has incorrect hash". The same is true for targets that read files which other targets made. Targets that only name a file of your repository need nothing.
 
 ## When does it pay?
 
@@ -57,7 +57,7 @@ Every result travels through the runner of the pipeline. With a store that all r
 tar_option_set(
   controller = crew.gha::crew_controller_gha(workers = 16),
   repository = tarchive::tar_cas_layered(
-    tarchive::cas_local(),
+    tarchive::cas_local("~/targets-cas"), # outside _targets/, which the workflow keeps as a whole
     tarchive::cas_actions_cache(),
     upload = "now" # other runners need the results at once
   ),
@@ -81,6 +81,8 @@ All traffic is encrypted from one R process to the other, also inside the tunnel
 
 - The runners need Linux. On others, install `cloudflared` first. The runner of the pipeline needs `gh`, `jq` and `curl`, which GitHub's own ones have.
 - GitHub limits how many jobs [run at once](https://docs.github.com/en/actions/reference/limits#job-concurrency-limits-for-github-hosted-runners) and how long a job may take: 6 hours.
+- Environment variables and secrets of the step that runs the pipeline are not on the extra runners, and neither are system tools that you install in further steps. Put what tasks need into `crew-worker.yml` too, for example `env:` under the step `noamross/crew.gha/worker@main`.
+- Two workflows that build the same pipeline need the same `concurrency` group. Otherwise both can run at once, and the results of one are lost.
 - The step that runs the pipeline needs `permissions: actions: write` and `GH_TOKEN`. The workflow that `use_crew_gha()` writes has both.
 
 ## License
