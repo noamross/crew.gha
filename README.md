@@ -36,9 +36,16 @@ pak::pak("noamross/crew.gha")
 
 3. List the packages of your pipeline, targets and crew.gha among them, in one of these files and commit it. All runners install the packages from there.
 
-   - `DESCRIPTION`: `Imports: crew.gha, targets` and `Remotes: noamross/crew.gha`
+   - `rproj.lock`: `rig proj init`, then `rig proj add targets noamross/crew.gha`. Commit `rproj.toml` too.
    - `renv.lock`: as `renv::snapshot()` writes it
-   - `rproj.lock`: `rig proj add targets noamross/crew.gha`
+   - `DESCRIPTION`, with at least these lines:
+
+     ```
+     Package: pipeline
+     Version: 0.0.1
+     Imports: crew.gha, targets
+     Remotes: noamross/crew.gha
+     ```
 
 4. Start the workflow "Pipeline" on the page "Actions" of your repository.
 
