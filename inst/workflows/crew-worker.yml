@@ -1,0 +1,29 @@
+# Extra runners. The R package crew.gha starts this workflow while a pipeline has tasks waiting.
+name: Extra runner
+run-name: Extra runners for run ${{ inputs.parent }}
+on:
+  workflow_dispatch:
+    inputs:
+      request: {description: What the pipeline asks for, type: string, required: true}
+      parent: {description: The run of the pipeline, type: string, required: true}
+
+permissions:
+  contents: read
+
+jobs:
+  work:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: ${{ fromJSON(inputs.request).machines }}
+    runs-on: ${{ fromJSON(inputs.request).runner }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v6
+      - uses: noamross/r-cloud-pipelines/actions/setup-r@main
+      - uses: tailscale/github-action@v4 # tailscale
+        with: # tailscale
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }} # tailscale
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }} # tailscale
+          tags: tag:ci # tailscale
+      - uses: noamross/crew.gha/worker@main
