@@ -7,7 +7,7 @@ on:
       label: {description: Runs with the same label continue each other, type: string, required: true}
       workers: {description: Largest number of workers, type: string, default: '16'}
       runner: {description: Label of the extra runners, type: string, default: ubuntu-latest}
-      seconds: {description: Length of each of the 48 tasks, type: string, default: '8'}
+      seconds: {description: Length of each of the 48 tasks, type: string, default: '20'}
       megabytes: {description: Size of each result, type: string, default: '0.01'}
       minutes: {description: Time limit of the pipeline, type: string, default: '10'}
       lose: {description: Cancel the first extra runners while they work, type: boolean, default: false}
