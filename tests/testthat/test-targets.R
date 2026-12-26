@@ -11,7 +11,7 @@ pipeline <- function(...) {
       tar_target(
         y,
         {
-          Sys.sleep(0.5)
+          Sys.sleep(1)
           data.frame(
             x = x,
             machine = Sys.getenv("MACHINE"),

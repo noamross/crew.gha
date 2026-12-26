@@ -6,6 +6,7 @@
 #   "queue"              runners are asked for, but none starts
 #   "setup"              every extra runner fails before it starts its workers
 #   "no crew"            the extra runners do not have the package crew
+#   "slow end"           GitHub calls an extra runner busy for three seconds after its work
 #   "cloudflared"        no tunnel can be opened
 #   "cloudflared later"  each tunnel lasts three seconds
 #   "first name"         nobody knows the name of the first tunnel
@@ -44,6 +45,7 @@ local_github <- function(fail = "", processors = 2, env = parent.frame()) {
       '  [ "$FAIL" != "no crew" ] || export R_LIBS= R_LIBS_USER=$LOG/none R_LIBS_SITE=$LOG/none',
       '  mkdir "$LOG/disk-$MACHINE" && cd "$LOG/disk-$MACHINE"',
       '  nohup bash -c \'bash "$WORKER"; status=$?; echo "status $status"',
+      '    [ "$FAIL" != "slow end" ] || sleep 3',
       '    [ $status = 0 ] && echo success >"$STATE" || echo failure >"$STATE"\' >"$LOG/worker-$MACHINE" 2>&1 &',
       'done',
       'echo $((100 + asked))'
@@ -139,7 +141,7 @@ local_github <- function(fail = "", processors = 2, env = parent.frame()) {
 }
 
 # Runs tasks and returns where: a data frame with the machine ("" for this one) and the process
-run_tasks <- function(controller, n = 16, seconds = 0.5) {
+run_tasks <- function(controller, n = 16, seconds = 1) {
   controller$start()
   on.exit(controller$terminate())
   push_and_collect(controller, n, seconds)
@@ -157,6 +159,14 @@ push_and_collect <- function(controller, n, seconds) {
   }
   controller$wait(seconds_timeout = 60)
   do.call(rbind, controller$collect()$result)
+}
+
+# Gives the controller two tasks at a time until an extra runner has worked on one of them. How long
+# that takes depends on the computer.
+until_others_work <- function(controller) {
+  wait_until(\() {
+    any(push_and_collect(controller, 2, seconds = 1)$machine != "")
+  })
 }
 
 is_running <- function(pid) {

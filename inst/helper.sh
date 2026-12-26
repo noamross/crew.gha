@@ -108,6 +108,22 @@ look() {
   fi
 }
 
+# Sets `room`: how many more runners there may be. GitHub needs a moment to notice that a runner has
+# ended, so look again a few times before a request is turned down.
+find_room() {
+  local delay=$((unit / 6 + 1)) end
+  while true; do
+    look || return 1
+    room=$((MOST - busy))
+    if [ $room -ge "$count" ] || [ $delay -gt $((2 * unit)) ]; then return 0; fi
+    end=$((SECONDS + delay)) delay=$((2 * delay))
+    until [ $SECONDS -ge $end ]; do
+      ! over || return 0
+      sleep 0.5
+    done
+  done
+}
+
 # Starts the workflow for $1 runners and prints the number of its run. They work with the commit that
 # is checked out here, also if somebody has pushed another one since.
 ask() {
@@ -125,13 +141,13 @@ ask() {
 while read -r count; do
   ! over || break
   [ $SECONDS -ge $next ] || continue
-  if ! look; then
+  if ! find_room; then
     echo "crew.gha: GitHub does not say what has become of the extra runners, so no more are asked for now"
     continue
   fi
   [ $SECONDS -ge $next ] || continue
   # crew asks again for workers that have not connected after a while, but they may still come.
-  if [ "$count" -gt $((MOST - busy)) ]; then count=$((MOST - busy)); fi
+  if [ "$count" -gt "$room" ]; then count=$room; fi
   if [ "$count" -le 0 ]; then
     echo "crew.gha: $busy extra runner(s) wait at GitHub, are being set up or work, so no more are asked for"
     continue

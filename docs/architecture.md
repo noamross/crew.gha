@@ -25,7 +25,7 @@ runner of the pipeline                          extra runner
 
 {crew} compares tasks with workers, and also counts on workers that it has started but that have not connected yet. After `seconds_launch` it gives them up and asks for others. An extra runner can take longer than that: it waits for a free machine, or installs many packages. Three rules keep the numbers right:
 
-- **`helper.sh` asks GitHub first** what has become of the runners that it has started (`look()`). It never asks for more than there may be at once, less those that have not finished.
+- **`helper.sh` asks GitHub first** what has become of the runners that it has started (`look()`). It never asks for more than there may be at once, less those that have not finished. GitHub needs a moment to notice that a runner has ended, so it looks again for up to a minute and a half before it turns a request down (`find_room()`).
 - **If all runners of a request ended with an error,** something is wrong that will perhaps stay so. The next request is made as usual, then the wait doubles with every failure, beginning with 6 minutes. The same counts if no tunnel opens or GitHub refuses. A runner ends with an error if none of its workers could do any work. That is how `helper.sh` notices.
 - **Tasks do not wait for runners that are on their way** while there is room on this one (`scale()` in `R/launcher.R`).
 
@@ -50,7 +50,7 @@ If the whole job is cancelled, nobody closes the input. Then the extra runners n
 
 ## Live tests
 
-48 tasks of 20 s on runners of GitHub with 4 processors, 2026-12-25. These runs used the scripts as they were before the review that led to "How many runners". "Built" counts all targets of the run: the tasks, their input and the pattern as a whole. Seconds count from the start of the first task to the end of the last one. `.github/live/report.R` makes these numbers, the links lead to the logs.
+48 tasks of 20 s on runners of GitHub with 4 processors, 2026-12-25. "Built" counts all targets of the run: the tasks, their input and the pattern as a whole. Seconds count from the start of the first task to the end of the last one. `.github/live/report.R` makes these numbers, the links lead to the logs.
 
 | Case | Run | Built | Skipped | Seconds | What happened |
 |---|---|---|---|---|---|
@@ -65,6 +65,15 @@ If the whole job is cancelled, nobody closes the input. Then the extra runners n
 | 10 MB per result | [51891300599](https://github.com/noamross/crew.gha/actions/runs/51891300599) | 50 | 0 | 112 | |
 | the same, workers use a common store | [51892620476](https://github.com/noamross/crew.gha/actions/runs/51892620476) | 99 | 0 | 107 | 48 more targets read the results, 16 of them on another runner |
 | runners with 1 processor | [51891300575](https://github.com/noamross/crew.gha/actions/runs/51891300575) | 50 | 0 | 170 | one worker each, and a warning that names the right number |
+
+After these runs a review led to the rules in "How many runners". With the new scripts, commit `05bd3d4`:
+
+| Case | Run | Built | Skipped | Seconds | What happened |
+|---|---|---|---|---|---|
+| on demand | [51897121423](https://github.com/noamross/crew.gha/actions/runs/51897121423) | 50 | 0 | 94 | three more runners, their first tasks after 31 to 36 s |
+| cancelled | [51897121442](https://github.com/noamross/crew.gha/actions/runs/51897121442) | 25 | 0 | 81 | store saved |
+| continued | [51897365302](https://github.com/noamross/crew.gha/actions/runs/51897365302) | 28 | 22 | 74 | |
+| extra runners cancelled | [51897121462](https://github.com/noamross/crew.gha/actions/runs/51897121462) | 50 | 0 | 182 | no new runners: GitHub still counted those that were just ending. `find_room()` repairs that. To be repeated |
 
 The address of the tunnel was in none of the logs. In [one run](https://github.com/noamross/crew.gha/actions/runs/51888829615) the name of the first tunnel did not work within 30 s, and the second attempt failed because of a fault that is repaired since.
 
