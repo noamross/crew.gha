@@ -76,6 +76,15 @@ After these runs a review led to the rules in "How many runners". With the new s
 | extra runners cancelled | [51897121462](https://github.com/noamross/crew.gha/actions/runs/51897121462) | 50 | 0 | 182 | no new runners: GitHub still counted those that were just ending. `find_room()` repairs that |
 | the same, commit `4c2bf0a` | [51899512596](https://github.com/noamross/crew.gha/actions/runs/51899512596) | 50 | 0 | 133 | three new ones, their first tasks 38 s after the loss |
 
+Before 0.1.0 was released, 2026-12-27, with an extra runner that runs the script of the installed package, commit `cae034d`:
+
+| Case | Run | Built | Skipped | Seconds | What happened |
+|---|---|---|---|---|---|
+| on demand | [52115082087](https://github.com/noamross/crew.gha/actions/runs/52115082087) | 50 | 0 | 117 | three more runners, their first tasks after 57 to 59 s |
+| extra runners cancelled | [52115444983](https://github.com/noamross/crew.gha/actions/runs/52115444983) | 50 | 0 | 129 | three new ones, their first tasks about 36 s after the loss |
+| cancelled | [52115082206](https://github.com/noamross/crew.gha/actions/runs/52115082206) | 29 | 0 | 81 | store saved with the 17 targets that had ended by then. The pipeline lived on for some seconds and ended 12 more |
+| continued | [52115368721](https://github.com/noamross/crew.gha/actions/runs/52115368721) | 33 | 17 | 100 | |
+
 The address of the tunnel was in none of the logs. In [one run](https://github.com/noamross/crew.gha/actions/runs/51888829615) the name of the first tunnel did not work within 30 s, and the second attempt failed because of a fault that is repaired since.
 
 ## Where files come from
