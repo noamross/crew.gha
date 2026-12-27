@@ -1,6 +1,6 @@
 Package: crew.gha
 Title: Extra 'GitHub Actions' Runners as 'crew' Workers
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R:
     person("Noam", "Ross", , "571752+noamross@users.noreply.github.com", role = c("aut", "cre"))
 Description: Spreads the tasks of a 'crew' controller, for example those of a

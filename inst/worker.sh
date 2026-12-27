@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Starts the workers that helper.sh asked for. ../worker/action.yml runs it on an extra runner. The
-# request is an input of the workflow. Ends with an error if none of the workers could do any work:
+# Starts the workers that helper.sh asked for. The last step of the workflow for extra runners runs it. The
+# request is an input of that workflow. Ends with an error if none of the workers could do any work:
 # helper.sh notices that.
 set -uo pipefail
 request=$(jq -r .inputs.request "$GITHUB_EVENT_PATH")
@@ -11,8 +11,9 @@ jq -r '.address, .call | select(length > 9) | "::add-mask::\(.)"' <<<"$request"
 export OMP_NUM_THREADS=${OMP_NUM_THREADS:-1}
 wait=${CREW_GHA_WAIT:-60} # seconds that the pipeline may take to answer
 
-# The pipeline could only suppose how many processors this runner has.
-if ! processors=$(Rscript -e 'invisible(loadNamespace("crew")); cat(parallelly::availableCores())'); then
+# The pipeline could only suppose how many processors this runner has. Only the last line counts: the .Rprofile of a
+# project may print something first.
+if ! processors=$(Rscript -e 'invisible(loadNamespace("crew")); cat("\n", parallelly::availableCores(), sep = "")' | tail -n 1); then
   echo "::error::R cannot load crew here. This workflow has to install the same packages as that of the pipeline."
   exit 1
 fi

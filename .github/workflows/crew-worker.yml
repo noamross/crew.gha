@@ -22,10 +22,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with: {ref: '${{ inputs.sha }}'}
-      - uses: noamross/r-cloud-pipelines/actions/setup-r@main
+      - uses: noamross/r-cloud-pipelines/actions/setup-r@v0
         with: {packages: noamross/tarchive}
       - uses: actions/github-script@v9 # for the case with store=true
         with:
           script: |
             for (const name of ['ACTIONS_RESULTS_URL', 'ACTIONS_RUNTIME_TOKEN']) core.exportVariable(name, process.env[name])
-      - uses: ./worker
+      - run: R CMD INSTALL .
+      - run: script=$(Rscript -e 'cat("\n", find.package("crew.gha"), "/worker.sh", sep = "")' | tail -n 1) && bash "$script"
+        shell: bash

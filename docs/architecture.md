@@ -7,7 +7,7 @@ Checked at the first version, 2026-12-25.
 1. {targets} gives its tasks to the controller. Several times per second {crew} compares waiting tasks with workers and asks the launcher for more.
 2. The launcher (`R/launcher.R`) starts workers on this runner while there is room, up to `local`. For the rest it counts whole runners and writes their number to the input of `helper.sh`.
 3. `inst/helper.sh` runs beside the pipeline. For the first request it opens the tunnel, waits until its name is known everywhere, and starts the workflow for extra runners. The request holds the address, the port, the R code that starts a worker, the number of workers, and the commit that is checked out here. GitHub answers with the number of the new run.
-4. Each extra runner checks out the same commit, installs R and the packages and runs `inst/worker.sh`. This counts the processors, opens its end of the tunnel, and starts the workers. They connect to `127.0.0.1` and are ordinary workers of {crew}.
+4. Each extra runner checks out the same commit, installs R and the packages, crew.gha among them, and runs the `worker.sh` of that installed package. This counts the processors, opens its end of the tunnel, and starts the workers. They connect to `127.0.0.1` and are ordinary workers of {crew}.
 5. A worker stops when it has had nothing to do for `seconds_idle`. When all workers of a runner have stopped, its job ends.
 
 ```
@@ -75,6 +75,15 @@ After these runs a review led to the rules in "How many runners". With the new s
 | continued | [51897365302](https://github.com/noamross/crew.gha/actions/runs/51897365302) | 28 | 22 | 74 | |
 | extra runners cancelled | [51897121462](https://github.com/noamross/crew.gha/actions/runs/51897121462) | 50 | 0 | 182 | no new runners: GitHub still counted those that were just ending. `find_room()` repairs that |
 | the same, commit `4c2bf0a` | [51899512596](https://github.com/noamross/crew.gha/actions/runs/51899512596) | 50 | 0 | 133 | three new ones, their first tasks 38 s after the loss |
+
+Before 0.1.0 was released, 2026-12-27, with an extra runner that runs the script of the installed package, commit `cae034d`:
+
+| Case | Run | Built | Skipped | Seconds | What happened |
+|---|---|---|---|---|---|
+| on demand | [52115082087](https://github.com/noamross/crew.gha/actions/runs/52115082087) | 50 | 0 | 117 | three more runners, their first tasks after 57 to 59 s |
+| extra runners cancelled | [52115444983](https://github.com/noamross/crew.gha/actions/runs/52115444983) | 50 | 0 | 129 | three new ones, their first tasks about 36 s after the loss |
+| cancelled | [52115082206](https://github.com/noamross/crew.gha/actions/runs/52115082206) | 29 | 0 | 81 | store saved with the 17 targets that had ended by then. The pipeline lived on for some seconds and ended 12 more |
+| continued | [52115368721](https://github.com/noamross/crew.gha/actions/runs/52115368721) | 33 | 17 | 100 | |
 
 The address of the tunnel was in none of the logs. In [one run](https://github.com/noamross/crew.gha/actions/runs/51888829615) the name of the first tunnel did not work within 30 s, and the second attempt failed because of a fault that is repaired since.
 

@@ -36,10 +36,10 @@ jobs:
       TAR_ASK: 'false'
     steps:
       - uses: actions/checkout@v6
-      - uses: noamross/r-cloud-pipelines/actions/setup-r@main
+      - uses: noamross/r-cloud-pipelines/actions/setup-r@v0
         with: {packages: noamross/tarchive}
       - run: R CMD INSTALL ../..
-      - uses: noamross/r-cloud-pipelines/actions/targets-store/restore@main
+      - uses: noamross/r-cloud-pipelines/actions/targets-store/restore@v0
         with: {path: .github/live/_targets, name: 'live-${{ inputs.label }}', cache-token: '${{ inputs.store }}'}
       - if: inputs.lose
         run: nohup bash lose.sh >lose.log 2>&1 &
@@ -47,7 +47,7 @@ jobs:
         timeout-minutes: ${{ fromJSON(inputs.minutes) }}
         env:
           OMP_NUM_THREADS: 1
-      - uses: noamross/r-cloud-pipelines/actions/targets-store/save@main
+      - uses: noamross/r-cloud-pipelines/actions/targets-store/save@v0
         if: always()
         with: {path: .github/live/_targets, name: 'live-${{ inputs.label }}'}
       - if: always()

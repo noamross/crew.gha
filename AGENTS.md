@@ -16,7 +16,7 @@ R package: a controller for {crew} that adds GitHub Actions runners while tasks 
 | `R/crew_controller_gha.R` | the controller: extra runners in a job of GitHub Actions, local workers elsewhere |
 | `R/launcher.R` | the launcher: workers here first, then whole runners |
 | `inst/helper.sh` | runs beside the pipeline, opens the tunnel and asks GitHub for runners |
-| `inst/worker.sh`, `worker/action.yml` | what an extra runner does |
+| `inst/worker.sh` | what an extra runner does |
 | `inst/cloudflared.sh` | installs the tunnel program, version and checksums |
 | `inst/workflows/`, `R/use_crew_gha.R` | the two workflows for users |
 | `tests/testthat/` | one file for each script or R file; GitHub and Cloudflare imitated in `helper-github.R`; messages in `_snaps/` |

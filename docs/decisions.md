@@ -10,7 +10,7 @@
 | 2026-12-25 | {parallelly} counts processors. It respects the limits of containers, `parallel::detectCores()` does not. | proposed | `R/crew_controller_gha.R` |
 | 2026-12-25 | {crew} is asked for whole runners. Otherwise it would count on workers that a runner brings but nobody asked for, or wait for some that never come. | proposed | `launch()` in `R/launcher.R` |
 | 2026-12-25 | One process in bash beside the pipeline opens the tunnel and asks GitHub. {crew} does not wait for it, and it needs no R package. | proposed | `inst/helper.sh` |
-| 2026-12-25 | An extra runner works through an action in this repository, not through a reusable workflow. GitHub prints the inputs of a reusable workflow, and the address of the tunnel is one. | proposed | `worker/action.yml` |
+| 2026-12-25 | An extra runner works through an action in this repository, not through a reusable workflow. GitHub prints the inputs of a reusable workflow, and the address of the tunnel is one. | superseded | see the row of 2026-12-26 about the last step |
 | 2026-12-25 | The address is treated as a password. Traffic is encrypted, but a stranger who knows the address could join and would be given tasks. | proposed | `open_tunnel()`, `inst/worker.sh` |
 | 2026-12-25 | Without a tunnel, or if GitHub refuses, the pipeline goes on with the workers that it has, and a warning says why. | proposed | `inst/helper.sh` |
 | 2026-12-25 | At the end, runners that still install packages are cancelled. The others notice that the pipeline is gone. | proposed | end of `inst/helper.sh` |
@@ -26,12 +26,14 @@
 | 2026-12-25 | Tasks do not wait for extra runners while there is room on this one, although {crew} counts on them already. | proposed | `scale()` in `R/launcher.R` |
 | 2026-12-25 | For targets that write files, the docs recommend `deployment = "main"`. The package cannot see which targets do so before they fail. | proposed | README, help page |
 | 2026-12-26 | The written workflow has the `concurrency` group `targets-<branch>`, as the template and the skill of r-cloud-pipelines. Two workflows for one pipeline then wait for each other. | proposed | `inst/workflows/pipeline.yml` |
+| 2026-12-26 | The last step of the workflow for extra runners runs `worker.sh` of the installed package. It replaces the action in this repository: the pipeline and the extra runners have one version, and users have nothing to pin. The step prints only its command, and the request comes from the event file, so the address of the tunnel stays out of the log. Only the last line that R writes counts, because the `.Rprofile` of a project may print something. | proposed; tried on GitHub, see `architecture.md` | `inst/workflows/crew-worker.yml` |
 
 ## Open questions
 
 | Raised | Question | Options | Evidence | Owner |
 |---|---|---|---|---|
-| 2026-12-25 | Does Tailscale work on GitHub? | test it with an account; leave it out of 0.1 | only the code is there, no run yet | maintainer: needs an account and an OAuth client |
+| 2026-12-25 | Does Tailscale work on GitHub? | test it with an account, see [issue 16 of r-cloud-pipelines](https://github.com/noamross/r-cloud-pipelines/issues/16) | only the code is there, no run yet. README and NEWS say so | maintainer: needs an account and an OAuth client |
 | 2026-12-25 | Extra runners with macOS or Windows? | download `cloudflared` for them as well; say in the README to install it before, as now | not tested. Windows also needs another way to start the scripts | when somebody needs it |
 | 2026-12-25 | A summary on the page of the run: which runner did what, failed targets, links? | an own function; leave it to the pipeline | `.github/live/report.R` does it for the tests | later |
 | 2026-12-25 | Which number of processors should the first request suppose, when `runner` has another size than the pipeline's? | a table of GitHub's labels; the user sets `processes`, as now | GitHub changes the sizes from time to time | later |
+| 2026-12-27 | Does it work in private repositories and in runs for pull requests? | one test each; only the note in NEWS, as now for private repositories | not tried. Runners of private repositories have two processors, not four. For a pull request from a fork, GitHub gives a token that can only read, so it cannot start runners there | when somebody needs it |

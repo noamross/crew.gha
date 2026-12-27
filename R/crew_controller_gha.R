@@ -7,9 +7,10 @@
 #' everywhere.
 #'
 #' The extra runners run a workflow of your repository. [use_crew_gha()] writes
-#' it, together with one for the pipeline. The step that runs your code needs
-#' `permissions: actions: write` and `env: GH_TOKEN: ${{ github.token }}`, and
-#' the programs `gh`, `jq` and `curl`, which GitHub's own runners have.
+#' it, together with one for the pipeline. The job that runs your code needs
+#' `permissions: actions: write`, its step `env: GH_TOKEN: ${{ github.token }}`,
+#' and its runner the programs `gh`, `jq` and `curl`, which GitHub's own
+#' runners have.
 #'
 #' If no connection can be made, or GitHub refuses, the pipeline goes on with
 #' the workers of this runner, and a warning in the log says why. After the

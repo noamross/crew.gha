@@ -22,10 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with: {ref: '${{ inputs.sha }}'}
-      - uses: noamross/r-cloud-pipelines/actions/setup-r@main
+      - uses: noamross/r-cloud-pipelines/actions/setup-r@v0
       - uses: tailscale/github-action@v4 # tailscale
         with: # tailscale
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }} # tailscale
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }} # tailscale
           tags: tag:ci # tailscale
-      - uses: noamross/crew.gha/worker@main
+      - run: script=$(Rscript -e 'cat("\n", find.package("crew.gha"), "/worker.sh", sep = "")' | tail -n 1) && bash "$script"
+        shell: bash
