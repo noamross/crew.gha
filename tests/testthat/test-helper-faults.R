@@ -61,7 +61,8 @@ test_that("runners that work are not cut off when GitHub refuses more", {
     4,
     local = 1,
     processes = 1,
-    seconds_idle = 1
+    # Only one extra runner comes. It must not stop before it gets its first task.
+    seconds_idle = 10
   )
   controller$start()
   withr::defer(controller$terminate())
