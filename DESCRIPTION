@@ -1,0 +1,33 @@
+Package: crew.gha
+Title: Extra 'GitHub Actions' Runners as 'crew' Workers
+Version: 0.0.0.9000
+Authors@R:
+    person("Noam", "Ross", , "571752+noamross@users.noreply.github.com", role = c("aut", "cre"))
+Description: Spreads the tasks of a 'crew' controller, for example those of a
+    'targets' pipeline, over several runners of 'GitHub Actions'. While tasks
+    wait, the job that runs the pipeline starts more runners, which connect
+    to it through a tunnel or a private network, and stop when there is
+    nothing left to do. On other computers the same code uses local
+    processes.
+License: MIT + file LICENSE
+URL: https://github.com/noamross/crew.gha
+BugReports: https://github.com/noamross/crew.gha/issues
+Depends:
+    R (>= 4.1.0)
+Imports:
+    cli,
+    crew (>= 1.3.3),
+    parallelly,
+    processx,
+    R6,
+    rlang
+Suggests:
+    targets,
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
+Config/testthat/parallel: true
+Config/testthat/start-first: worker, helper-faults, helper
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.2

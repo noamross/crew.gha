@@ -1,5 +1,88 @@
 # crew.gha
 
-Lets a pipeline in GitHub Actions use several runners. A plugin for [crew](https://wlandau.github.io/crew/), made for [targets](https://docs.ropensci.org/targets/).
+Lets a pipeline in GitHub Actions use several runners. The job that runs the pipeline works on its tasks itself, starts more runners while others wait, and gives them back when there is nothing left to do. It is a plugin for [crew](https://wlandau.github.io/crew/), made for [targets](https://docs.ropensci.org/targets/).
 
-The package is not on this branch yet, see the open pull request.
+- **Nothing to set up:** no server, no account, no cluster. Two workflow files are enough.
+- **Only as many runners as needed.** If all targets are up to date, no extra runner starts.
+- **The same code works everywhere.** On your computer you get local workers.
+- **If something fails, the pipeline goes on:** without a connection with the workers that it has, and when a runner vanishes, crew repeats its tasks elsewhere. Runners that fail again and again are asked for less and less often.
+
+The package is new and may still change.
+
+## Install
+
+```r
+pak::pak("noamross/crew.gha")
+```
+
+## Use with targets
+
+1. In your project, run `crew.gha::use_crew_gha()`. It writes `.github/workflows/pipeline.yml` and `crew-worker.yml`. Commit both to the default branch: GitHub starts a workflow only if its file is there.
+
+2. Set the controller:
+
+   ```r
+   # _targets.R
+   library(targets)
+   tar_option_set(
+     controller = crew.gha::crew_controller_gha(workers = 16),
+     storage = "main",
+     retrieval = "main"
+   )
+   ```
+
+3. Add crew.gha and your other packages to `DESCRIPTION` (with `Remotes: noamross/crew.gha`), `renv.lock` or `rproj.lock` (with `rig proj add noamross/crew.gha`). All runners install them from there.
+
+4. Start the workflow "Pipeline" on the page "Actions" of your repository.
+
+`workers` is the largest number at once, on all runners together. The runner of the pipeline and each extra one get one worker per processor. You can set both numbers.
+
+**Give targets that write files, also reports, `deployment = "main"`:**
+
+```r
+tar_target(plot, save_plot(data), format = "file", deployment = "main")
+```
+
+They then run on the runner of the pipeline. Every runner has a disk of its own with the files of your repository, so a file that a target writes elsewhere is lost, and `tar_make()` stops after a minute with "does not exist or has incorrect hash". The same is true for targets that read files which other targets made. Targets that only name a file of your repository need nothing.
+
+## When does it pay?
+
+An extra runner needs some time before its first task: it starts, installs R and your packages, and connects. So it helps pipelines with many tasks that take longer than a few minutes in total. [Measurements](https://github.com/noamross/r-cloud-pipelines/blob/main/bench/runners/findings.md) show times and costs. Extra runners are free in public repositories. In private ones GitHub bills each by the minute.
+
+## Large results
+
+Every result travels through the runner of the pipeline. With a store that all runners can reach, workers write and read results by themselves. [tarchive](https://github.com/noamross/tarchive) has such stores, for example in the cache of GitHub Actions:
+
+```r
+tar_option_set(
+  controller = crew.gha::crew_controller_gha(workers = 16),
+  repository = tarchive::tar_cas_layered(
+    tarchive::cas_local(),
+    tarchive::cas_actions_cache(),
+    upload = "now" # other runners need the results at once
+  ),
+  storage = "worker",
+  retrieval = "worker"
+)
+```
+
+Both workflows then need the step that passes on the token of the cache, see [In GitHub Actions](https://github.com/noamross/tarchive#in-github-actions). In a test with 48 results of 10 MB this was not faster yet: 107 s, and 112 s without it.
+
+## How the runners find each other
+
+| `connect =` | Needs | Good to know |
+|---|---|---|
+| `"cloudflare"` (default) | nothing | A free [quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), without any guarantee. |
+| `"tailscale"` | an account and two secrets | A private network. Not tested on GitHub yet. |
+
+All traffic is encrypted from one R process to the other, also inside the tunnel. The address of the tunnel is random and does not appear in the logs. A stranger who got hold of it could join while the pipeline runs, and would be given tasks. **Do not use the tunnel of Cloudflare for confidential data.**
+
+## Limits
+
+- The runners need Linux. On others, install `cloudflared` first. The runner of the pipeline needs `gh`, `jq` and `curl`, which GitHub's own ones have.
+- GitHub limits how many jobs [run at once](https://docs.github.com/en/actions/reference/limits#job-concurrency-limits-for-github-hosted-runners) and how long a job may take: 6 hours.
+- The step that runs the pipeline needs `permissions: actions: write` and `GH_TOKEN`. The workflow that `use_crew_gha()` writes has both.
+
+## License
+
+[MIT](LICENSE.md)

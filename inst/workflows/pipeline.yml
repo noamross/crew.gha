@@ -1,0 +1,31 @@
+name: Pipeline
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write # start the extra runners
+
+concurrency: # one run after the other, so that each builds on the results of the last one
+  group: pipeline-${{ github.ref }}
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v6
+      - uses: noamross/r-cloud-pipelines/actions/setup-r@main
+      - uses: tailscale/github-action@v4 # tailscale
+        with: # tailscale
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }} # tailscale
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }} # tailscale
+          tags: tag:ci # tailscale
+      - uses: noamross/r-cloud-pipelines/actions/targets-store/restore@main
+      - run: Rscript -e 'targets::tar_make()'
+        timeout-minutes: 330 # less than the job has, so that there is time to save what is finished
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OMP_NUM_THREADS: 1
+      - uses: noamross/r-cloud-pipelines/actions/targets-store/save@main
+        if: always()

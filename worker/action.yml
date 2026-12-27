@@ -1,0 +1,8 @@
+# The work of an extra runner. The workflow that crew.gha::use_crew_gha() writes uses it.
+name: Work for another run
+description: Connects to the run that asked for this runner, and works until it has nothing left to do
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: bash "$GITHUB_ACTION_PATH/../inst/worker.sh"

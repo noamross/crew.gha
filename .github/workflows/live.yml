@@ -7,10 +7,11 @@ on:
       label: {description: Runs with the same label continue each other, type: string, required: true}
       workers: {description: Largest number of workers, type: string, default: '16'}
       runner: {description: Label of the extra runners, type: string, default: ubuntu-latest}
-      seconds: {description: Length of each of the 48 tasks, type: string, default: '8'}
+      seconds: {description: Length of each of the 48 tasks, type: string, default: '20'}
       megabytes: {description: Size of each result, type: string, default: '0.01'}
       minutes: {description: Time limit of the pipeline, type: string, default: '10'}
       lose: {description: Cancel the first extra runners while they work, type: boolean, default: false}
+      store: {description: Workers keep and read results in the Actions cache by themselves, type: boolean, default: false}
 
 permissions:
   contents: read
@@ -30,20 +31,23 @@ jobs:
       LABEL: ${{ inputs.runner }}
       SECONDS_PER_TASK: ${{ inputs.seconds }}
       MEGABYTES: ${{ inputs.megabytes }}
+      STORE: ${{ inputs.store }}
       GH_TOKEN: ${{ github.token }}
+      TAR_ASK: 'false'
     steps:
       - uses: actions/checkout@v6
-      - uses: noamross/r-cloud-pipelines/actions/setup-r@9ad3ea3870f6b046087a4252456fd95b070f4fa9
+      - uses: noamross/r-cloud-pipelines/actions/setup-r@main
+        with: {packages: noamross/tarchive}
       - run: R CMD INSTALL ../..
-      - uses: noamross/r-cloud-pipelines/actions/targets-store/restore@9ad3ea3870f6b046087a4252456fd95b070f4fa9
-        with: {path: .github/live/_targets, name: 'live-${{ inputs.label }}'}
+      - uses: noamross/r-cloud-pipelines/actions/targets-store/restore@main
+        with: {path: .github/live/_targets, name: 'live-${{ inputs.label }}', cache-token: '${{ inputs.store }}'}
       - if: inputs.lose
         run: nohup bash lose.sh >lose.log 2>&1 &
       - run: Rscript -e 'targets::tar_make()'
         timeout-minutes: ${{ fromJSON(inputs.minutes) }}
         env:
           OMP_NUM_THREADS: 1
-      - uses: noamross/r-cloud-pipelines/actions/targets-store/save@9ad3ea3870f6b046087a4252456fd95b070f4fa9
+      - uses: noamross/r-cloud-pipelines/actions/targets-store/save@main
         if: always()
         with: {path: .github/live/_targets, name: 'live-${{ inputs.label }}'}
       - if: always()
