@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with: {ref: '${{ inputs.sha }}'}
-      - uses: noamross/r-cloud-pipelines/actions/setup-r@v1
+      - uses: noamross/r-cloud-pipelines/actions/setup-r@v0
       - uses: tailscale/github-action@v4 # tailscale
         with: # tailscale
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }} # tailscale
