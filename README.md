@@ -15,6 +15,7 @@ The package is new and may still change.
 pak::pak("noamross/crew.gha")
 # already built, from r-universe:
 # install.packages("crew.gha", repos = c("https://noamross.r-universe.dev", getOption("repos")))
+# pak also installs what targets needs on Linux; with install.packages() first: apt-get install libglpk40
 ```
 
 ## Use with targets
