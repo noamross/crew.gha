@@ -87,12 +87,9 @@ test_that("the last step of the written workflow does the work of an extra runne
 
 test_that("the last step fails and names the package that is missing", {
   step <- last_step()
-  none <- withr::local_tempdir()
   withr::local_envvar(
     PATH = paste(R.home("bin"), Sys.getenv("PATH"), sep = ":"),
-    R_LIBS = "",
-    R_LIBS_USER = none,
-    R_LIBS_SITE = none
+    R_LIBS = library_without("crew.gha")
   )
   run <- processx::run("bash", step, error_on_status = FALSE)
   expect_true(run$status != 0)
