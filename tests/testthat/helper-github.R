@@ -42,7 +42,7 @@ local_github <- function(fail = "", processors = 2, env = parent.frame()) {
       '  echo busy >"$STATE"',
       '  [ "$FAIL" != queue ] || continue',
       '  [ "$FAIL" != setup ] || { echo failure >"$STATE"; continue; }',
-      '  [ "$FAIL" != "no crew" ] || export R_LIBS= R_LIBS_USER=$LOG/none R_LIBS_SITE=$LOG/none',
+      '  [ "$FAIL" != "no crew" ] || export R_LIBS=$WITHOUT_CREW',
       '  mkdir "$LOG/disk-$MACHINE" && cd "$LOG/disk-$MACHINE"',
       '  nohup bash -c \'bash "$WORKER"; status=$?; echo "status $status"',
       '    [ "$FAIL" != "slow end" ] || sleep 3',
@@ -92,6 +92,7 @@ local_github <- function(fail = "", processors = 2, env = parent.frame()) {
     `_R_CHECK_LIMIT_CORES_` = NA,
     LOG = folder,
     WORKER = worker,
+    WITHOUT_CREW = library_without("crew", env),
     FAIL = fail,
     PROCESSORS = processors,
     CREW_GHA_WAIT = "2",
@@ -138,6 +139,17 @@ local_github <- function(fail = "", processors = 2, env = parent.frame()) {
     # The processes of the tunnels
     tunnels = \() as.integer(lines("tunnels"))
   )
+}
+
+# The path of a library that hides a package as R CMD check does: R finds an empty folder with this
+# mark and does not look further. Other variables do not help where the package is in R's own library,
+# as at r-universe.
+library_without <- function(package, env = parent.frame()) {
+  library <- withr::local_tempdir(.local_envir = env)
+  hidden <- file.path(library, package)
+  dir.create(hidden)
+  file.create(file.path(hidden, c("DESCRIPTION", "dummy_for_check")))
+  library
 }
 
 # Runs tasks and returns where: a data frame with the machine ("" for this one) and the process
